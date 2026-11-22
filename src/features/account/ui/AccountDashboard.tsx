@@ -137,7 +137,7 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
           {profileQuery.isError ? (
             <div className={styles.notice} role="alert">{sessionExpired(profileQuery.error) ? "Сессия завершилась." : "Не удалось обновить данные."} {sessionExpired(profileQuery.error) ? <Link href="/login">Войти снова</Link> : <button onClick={() => void profileQuery.refetch()} type="button">Повторить</button>}</div>
           ) : null}
-          <form noValidate onSubmit={form.handleSubmit(submit)}>
+          <form method="post" noValidate onSubmit={form.handleSubmit(submit)}>
             <label htmlFor="account-full-name">Имя</label>
             <input aria-invalid={Boolean(form.formState.errors.fullName)} autoComplete="name" id="account-full-name" placeholder="Как к тебе обращаться" {...form.register("fullName")} />
             {form.formState.errors.fullName ? <small role="alert">{form.formState.errors.fullName.message}</small> : null}

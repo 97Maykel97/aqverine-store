@@ -128,7 +128,7 @@ export function CheckoutExperience({ localPayment = false, paymentUnavailable = 
                 <p>{serverUnavailable ? "Серверная корзина временно недоступна. Попробуй обновить страницу позже." : "Войди в аккаунт, чтобы перенести корзину и перейти к оплате."}</p>
                 {!serverUnavailable ? <Link href="/login?next=/checkout">Войти для оформления <span aria-hidden="true">↗</span></Link> : null}
               </div>
-            ) : <form className={styles.form} noValidate onSubmit={handleSubmit(submit)}>
+            ) : <form className={styles.form} method="post" noValidate onSubmit={handleSubmit(submit)}>
               <div className={styles.fieldGrid}>
                 <div className={styles.field}>
                   <label htmlFor="checkout-name">Имя *</label>

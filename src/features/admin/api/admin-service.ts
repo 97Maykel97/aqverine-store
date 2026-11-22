@@ -21,13 +21,40 @@ const productSelect = {
   } },
 } satisfies Prisma.ProductSelect;
 
-export async function listAdminProducts(page: number, limit: number) {
+export interface AdminProductFilters {
+  query?: string;
+  status?: ProductStatus;
+}
+
+export async function listAdminProducts(page: number, limit: number, filters: AdminProductFilters = {}) {
   const prisma = getPrisma();
+  const where: Prisma.ProductWhereInput = {
+    ...(filters.status ? { status: filters.status } : {}),
+    ...(filters.query ? { OR: [
+      { name: { contains: filters.query, mode: "insensitive" } },
+      { slug: { contains: filters.query, mode: "insensitive" } },
+      { variants: { some: { sku: { contains: filters.query, mode: "insensitive" } } } },
+    ] } : {}),
+  };
   const [items, total] = await prisma.$transaction([
-    prisma.product.findMany({ orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * limit, take: limit, select: productSelect }),
-    prisma.product.count(),
+    prisma.product.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * limit, take: limit, select: productSelect }),
+    prisma.product.count({ where }),
   ]);
   return { items, page, limit, total };
+}
+
+export async function getAdminOverview() {
+  const prisma = getPrisma();
+  const [products, published, drafts, archived, orders, paidOrders, processingOrders] = await prisma.$transaction([
+    prisma.product.count(),
+    prisma.product.count({ where: { status: ProductStatus.PUBLISHED } }),
+    prisma.product.count({ where: { status: ProductStatus.DRAFT } }),
+    prisma.product.count({ where: { status: ProductStatus.ARCHIVED } }),
+    prisma.order.count(),
+    prisma.order.count({ where: { status: OrderStatus.PAID } }),
+    prisma.order.count({ where: { status: OrderStatus.PROCESSING } }),
+  ]);
+  return { products, published, drafts, archived, orders, paidOrders, processingOrders };
 }
 
 export async function createAdminProduct(input: AdminProductCreateInput) {

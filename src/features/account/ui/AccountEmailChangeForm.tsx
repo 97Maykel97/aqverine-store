@@ -26,7 +26,7 @@ export function AccountEmailChangeForm({ email }: { email: string }) {
     <section aria-labelledby="account-email-heading" className={styles.section}>
       <h3 id="account-email-heading">Адрес почты</h3>
       <p className={styles.hint}>Новый адрес станет адресом входа после подтверждения по почте.</p>
-      <form noValidate onSubmit={form.handleSubmit(async ({ email: nextEmail }) => {
+      <form method="post" noValidate onSubmit={form.handleSubmit(async ({ email: nextEmail }) => {
         changeEmail.reset();
         try {
           await changeEmail.mutateAsync(nextEmail);

@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import { getStorageImageUrl } from "@/features/catalog/api/storage-image-url";
 import { formatPrice } from "@/features/catalog/model/mock-products";
+import { AdminNavigation, type AdminSection } from "./AdminNavigation";
 
 import styles from "./AdminDashboard.module.scss";
 
@@ -35,6 +36,10 @@ const orderSchema = z.object({
   payments: z.array(z.object({ status: z.string() })),
 });
 const ordersSchema = z.object({ items: z.array(orderSchema), total: z.number(), page: z.number() });
+const overviewSchema = z.object({
+  products: z.number(), published: z.number(), drafts: z.number(), archived: z.number(),
+  orders: z.number(), paidOrders: z.number(), processingOrders: z.number(),
+});
 
 type AdminProduct = z.infer<typeof productSchema>;
 type AdminVariant = z.infer<typeof variantSchema>;
@@ -88,19 +93,33 @@ function useAdminAction(onMessage: (message: string) => void) {
       onMessage(variables.method === "DELETE" && variables.path.startsWith("/api/admin/products/")
         ? "Черновик удалён. Фотографии поставлены в очередь очистки." : "Изменения сохранены.");
       await Promise.all([client.invalidateQueries({ queryKey: ["admin-products"] }), client.invalidateQueries({ queryKey: ["admin-orders"] })]);
+      await client.invalidateQueries({ queryKey: ["admin-overview"] });
     },
     onError: (error: Error) => onMessage(error.message),
   });
 }
 
 export function AdminDashboard() {
-  const [tab, setTab] = useState<"products" | "orders">("products");
+  const [tab, setTab] = useState<AdminSection>("products");
   const [productPage, setProductPage] = useState(1);
   const [orderPage, setOrderPage] = useState(1);
+  const [searchDraft, setSearchDraft] = useState("");
+  const [productQuery, setProductQuery] = useState("");
+  const [productStatus, setProductStatus] = useState<AdminProduct["status"] | "ALL">("ALL");
+  const [newProductOpen, setNewProductOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const overview = useQuery({
+    queryKey: ["admin-overview"],
+    queryFn: async () => overviewSchema.parse(await adminFetch("/api/admin/overview")),
+  });
   const products = useQuery({
-    queryKey: ["admin-products", productPage],
-    queryFn: async () => productsSchema.parse(await adminFetch(`/api/admin/products?page=${productPage}`)),
+    queryKey: ["admin-products", productPage, productQuery, productStatus],
+    queryFn: async () => {
+      const params = new URLSearchParams({ page: String(productPage) });
+      if (productQuery) params.set("q", productQuery);
+      if (productStatus !== "ALL") params.set("status", productStatus);
+      return productsSchema.parse(await adminFetch(`/api/admin/products?${params}`));
+    },
     enabled: tab === "products",
   });
   const orders = useQuery({
@@ -109,44 +128,65 @@ export function AdminDashboard() {
     enabled: tab === "orders",
   });
   const action = useAdminAction(setMessage);
+  const selectSection = (section: AdminSection) => { setMessage(""); setTab(section); };
+  const productFilters: { value: AdminProduct["status"] | "ALL"; label: string }[] = [
+    { value: "ALL", label: "Все" }, { value: "PUBLISHED", label: "Опубликованы" },
+    { value: "DRAFT", label: "Черновики" }, { value: "ARCHIVED", label: "Архив" },
+  ];
 
   return (
-    <section aria-labelledby="admin-title" className={styles.page}>
-      <div className={styles.topline}><strong>AQVERINE / CONTROL</strong><span>ДОСТУП АДМИНИСТРАТОРА</span></div>
-      <div className={styles.hero}>
-        <div><span className={styles.eyebrow}>УПРАВЛЕНИЕ МАГАЗИНОМ</span><h1 id="admin-title">ВСЁ<br /><em>ПОД КОНТРОЛЕМ.</em></h1></div>
-        <div className={styles.heroAside}>
-          <p>Товары, варианты, фотографии и заказы. Оплату подтверждает только платёжный провайдер.</p>
-          <Link className={styles.accountSwitch} href="/account">← В личный кабинет</Link>
-        </div>
+    <div className={styles.workspace}>
+      <AdminNavigation active={tab} onSelect={selectSection} />
+      <section aria-labelledby="admin-title" className={styles.page}>
+      <div className={styles.topline}><strong>УПРАВЛЕНИЕ МАГАЗИНОМ</strong><Link href="/">Открыть витрину ↗</Link></div>
+      <div className={styles.workspaceHeader}>
+        <div><h1 id="admin-title">{tab === "products" ? "ТОВАРЫ" : tab === "orders" ? "ЗАКАЗЫ" : tab === "store" ? "МАГАЗИН" : "ОБЗОР"}</h1>
+          <p>{tab === "products" ? "Каталог, варианты и остатки" : tab === "orders" ? "Обработка заказов магазина" : tab === "store" ? "Как покупатели видят AQVERINE" : "Всё важное в одном месте"}</p></div>
+        {tab === "products" ? <button className={styles.primaryButton} onClick={() => setNewProductOpen(true)} type="button">+ Новый товар</button> : null}
       </div>
-      <div aria-label="Разделы панели" className={styles.tabs} role="tablist">
-        <button aria-selected={tab === "products"} onClick={() => setTab("products")} role="tab" type="button">Товары <span>{products.data?.total ?? ""}</span></button>
-        <button aria-selected={tab === "orders"} onClick={() => setTab("orders")} role="tab" type="button">Заказы <span>{orders.data?.total ?? ""}</span></button>
+      <div aria-label="Сводка магазина" className={styles.metrics}>
+        <div><span>{tab === "orders" ? "НОВЫЕ" : "ТОВАРЫ"}</span><strong>{overview.data ? tab === "orders" ? overview.data.paidOrders : overview.data.products : "—"}</strong></div>
+        <div><span>{tab === "orders" ? "В РАБОТЕ" : "ЧЕРНОВИКИ"}</span><strong>{overview.data ? tab === "orders" ? overview.data.processingOrders : overview.data.drafts : "—"}</strong></div>
+        <div><span>{tab === "orders" ? "ВСЕГО ЗАКАЗОВ" : "ЗАКАЗЫ В РАБОТЕ"}</span><strong>{overview.data ? tab === "orders" ? overview.data.orders : overview.data.processingOrders : "—"}</strong></div>
       </div>
+      {overview.isError ? <p className={styles.state} role="alert">Не удалось загрузить сводку. <button onClick={() => void overview.refetch()} type="button">Повторить</button></p> : null}
       {message ? <p className={styles.notice} role="status">{message}</p> : null}
 
       {tab === "products" ? (
-        <div aria-label="Товары" role="tabpanel">
-          <NewProductForm onCreated={() => { setMessage("Черновик товара создан."); setProductPage(1); }} />
+        <div aria-label="Товары" id="admin-panel-products" role="tabpanel">
+          <form className={styles.productToolbar} onSubmit={(event) => { event.preventDefault(); setProductPage(1); setProductQuery(searchDraft.trim()); }} role="search">
+            <label><span className={styles.visuallyHidden}>Найти товар или SKU</span><input onChange={(event) => setSearchDraft(event.target.value)} placeholder="Найти товар или SKU" type="search" value={searchDraft} /></label>
+            <button type="submit">Найти</button>
+            <div aria-label="Статус товара" className={styles.filterTabs}>
+              {productFilters.map((filter) => <button aria-pressed={productStatus === filter.value} key={filter.value} onClick={() => { setProductStatus(filter.value); setProductPage(1); }} type="button">{filter.label}</button>)}
+            </div>
+          </form>
+          {newProductOpen ? <NewProductForm onClose={() => setNewProductOpen(false)} onCreated={() => { setMessage("Черновик товара создан."); setProductPage(1); }} /> : null}
           {products.isPending ? <p className={styles.state} role="status">Загружаем товары…</p> :
             products.isError ? <p className={styles.state} role="alert">Не удалось загрузить товары. <button onClick={() => void products.refetch()} type="button">Повторить</button></p> :
-              products.data.items.length === 0 ? <p className={styles.state}>Товаров пока нет. Создай первый черновик выше.</p> :
-                <div className={styles.productList}>{products.data.items.map((product) => (
+              products.data.items.length === 0 ? <p className={styles.state}>{productQuery || productStatus !== "ALL" ? "По этим условиям товаров нет. Измени поиск или фильтр." : "Товаров пока нет. Создай первый черновик выше."}</p> :
+                <div className={styles.productList}><div aria-hidden="true" className={styles.productListHeader}><span>ТОВАР</span><span>СТАТУС</span><span>ВАРИАНТЫ</span><span>ОСТАТОК</span><span>ЦЕНА</span><span /></div>{products.data.items.map((product) => (
                   <ProductEditor action={action} key={product.id} product={product} />
                 ))}</div>}
           {products.data && products.data.total > 25 ? <Pagination onChange={setProductPage} page={productPage} total={products.data.total} /> : null}
         </div>
-      ) : (
-        <div aria-label="Заказы" role="tabpanel">
+      ) : tab === "orders" ? (
+        <div aria-label="Заказы" id="admin-panel-orders" role="tabpanel">
           {orders.isPending ? <p className={styles.state} role="status">Загружаем заказы…</p> :
             orders.isError ? <p className={styles.state} role="alert">Не удалось загрузить заказы. <button onClick={() => void orders.refetch()} type="button">Повторить</button></p> :
               orders.data.items.length === 0 ? <p className={styles.state}>Заказов пока нет.</p> :
                 <div className={styles.orderList}>{orders.data.items.map((order) => <OrderCard action={action} key={order.id} order={order} />)}</div>}
           {orders.data && orders.data.total > 25 ? <Pagination onChange={setOrderPage} page={orderPage} total={orders.data.total} /> : null}
         </div>
-      )}
-    </section>
+      ) : null}
+      {tab === "overview" ? <div id="admin-panel-overview" role="tabpanel"><div className={styles.overviewActions}>
+        <button onClick={() => selectSection("products")} type="button"><strong>Каталог товаров</strong><span>Редактировать карточки, цены и остатки ↗</span></button>
+        <button onClick={() => selectSection("orders")} type="button"><strong>Заказы</strong><span>Посмотреть оплаченные и активные заказы ↗</span></button>
+        <button onClick={() => selectSection("store")} type="button"><strong>Витрина</strong><span>Посмотреть сайт и материалы главной ↗</span></button>
+      </div></div> : null}
+      {tab === "store" ? <div id="admin-panel-store" role="tabpanel"><p className={styles.state}>Раздел витрины готовится. <Link href="/">Открыть магазин ↗</Link></p></div> : null}
+      </section>
+    </div>
   );
 }
 
@@ -158,10 +198,9 @@ function Pagination({ page, total, onChange }: { page: number; total: number; on
   </div>;
 }
 
-function NewProductForm({ onCreated }: { onCreated: () => void }) {
+function NewProductForm({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const client = useQueryClient();
   const [error, setError] = useState("");
-  const [open, setOpen] = useState(false);
   const form = useForm<NewProductFields>({
     resolver: zodResolver(newProductSchema),
     defaultValues: { category: "T-shirts", price: "29.00", stock: "0", size: "M" },
@@ -175,7 +214,7 @@ function NewProductForm({ onCreated }: { onCreated: () => void }) {
         variants: [{ sku: values.sku, color: values.color, size: values.size, stock: Number(values.stock) }],
       });
       form.reset();
-      setOpen(false);
+      onClose();
       await client.invalidateQueries({ queryKey: ["admin-products"] });
       onCreated();
     } catch (caught) {
@@ -183,22 +222,23 @@ function NewProductForm({ onCreated }: { onCreated: () => void }) {
     }
   });
   return <div className={styles.createPanel}>
-    <div><span className={styles.eyebrow}>КАТАЛОГ</span><h2>Создать товар</h2><p>Новый товар начнёт как черновик. Для публикации добавь фотографию.</p></div>
-    <button aria-expanded={open} className={styles.primaryButton} onClick={() => setOpen(!open)} type="button">{open ? "Закрыть форму" : "Новый товар ↗"}</button>
-    {open ? <form className={styles.formGrid} noValidate onSubmit={(event) => { void submit(event); }}>
+    <div><h2>Новый товар</h2><p>Сначала сохраним черновик. После этого добавь фото и опубликуй товар.</p></div>
+    <button className={styles.textButton} onClick={onClose} type="button">Отменить</button>
+    <form className={styles.formGrid} noValidate onSubmit={(event) => { void submit(event); }}>
       <label>Название<input aria-invalid={Boolean(form.formState.errors.name)} {...form.register("name")} /></label>
-      <label>Slug<input aria-invalid={Boolean(form.formState.errors.slug)} placeholder="city-shirt" {...form.register("slug")} /></label>
+      <label>Адрес товара (slug)<input aria-invalid={Boolean(form.formState.errors.slug)} placeholder="city-shirt" {...form.register("slug")} /></label>
       <label>Категория<select {...form.register("category")}><option value="T-shirts">Футболки</option><option value="Hoodies">Худи</option><option value="Shirts">Рубашки</option><option value="Trousers">Брюки</option><option value="Outerwear">Верхняя одежда</option><option value="Accessories">Аксессуары</option></select></label>
       <label>Цена, $<input inputMode="decimal" {...form.register("price")} /></label>
       <label className={styles.wide}>Описание<textarea rows={3} {...form.register("description")} /></label>
-      <label>SKU первого варианта<input {...form.register("sku")} /></label>
+      <h3 className={styles.wide}>Первый цвет и размер</h3>
+      <label>Артикул (SKU)<input {...form.register("sku")} /></label>
       <label>Цвет<input {...form.register("color")} /></label>
       <label>Размер<input {...form.register("size")} /></label>
       <label>Остаток<input inputMode="numeric" {...form.register("stock")} /></label>
       {Object.values(form.formState.errors).length ? <p className={styles.wide} role="alert">Проверь название, slug, описание, цену и первый вариант.</p> : null}
       {error ? <p className={styles.wide} role="alert">{error}</p> : null}
-      <button className={styles.primaryButton} disabled={form.formState.isSubmitting} type="submit">Создать черновик ↗</button>
-    </form> : null}
+      <button className={styles.primaryButton} disabled={form.formState.isSubmitting} type="submit">Сохранить черновик ↗</button>
+    </form>
   </div>;
 }
 
@@ -252,10 +292,15 @@ function ProductEditor({ product, action }: { product: AdminProduct; action: Ret
   return <article className={styles.productCard}>
     <div className={styles.productSummary}>
       <div className={styles.productThumb}>
-        {product.images[0] ? <Image alt="" fill sizes="80px" src={product.images[0].localPath ?? getStorageImageUrl(product.images[0].storageKey) ?? "/images/products/essential-t-shirt.png"} /> : <span>NO PHOTO</span>}
+        {product.images[0] ? <Image alt="" fill sizes="80px" src={product.images[0].localPath ?? getStorageImageUrl(product.images[0].storageKey) ?? "/images/products/essential-t-shirt.png"} /> : <span>Без фото</span>}
       </div>
-      <div><span className={styles.eyebrow}>{product.category} / {productStatusLabels[product.status]}</span><h3>{product.name}</h3><span>{formatPrice(product.priceMinor)} · {product.variants.length} вариантов</span></div>
-      <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)} type="button">{expanded ? "Свернуть ↑" : "Управлять ↗"}</button>
+      <div className={styles.productName}><h3>{product.name}</h3><span>{product.variants[0]?.sku ?? product.slug}</span></div>
+      <span className={styles.statusPill} data-status={product.status}>{productStatusLabels[product.status]}</span>
+      <span className={styles.productNumber}>{product.variants.length} {product.variants.length === 1 ? "вариант" : "вариантов"}</span>
+      <span className={styles.productNumber}>{product.variants.reduce((total, variant) => total + variant.stock, 0)} шт.</span>
+      <strong className={styles.productPrice}>{formatPrice(product.priceMinor)}</strong>
+      <span className={styles.mobileMeta}>{productStatusLabels[product.status]} · {product.variants.reduce((total, variant) => total + variant.stock, 0)} шт. · {formatPrice(product.priceMinor)}</span>
+      <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)} type="button">{expanded ? "Свернуть ↑" : "Изменить ↗"}</button>
     </div>
     {expanded ? <div className={styles.details}>
       <div className={styles.formGrid}>

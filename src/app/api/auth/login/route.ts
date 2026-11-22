@@ -6,6 +6,7 @@ import { syncAuthUser } from "@/features/auth/api/sync-user";
 import { isAuthConfigured } from "@/features/auth/model/auth-config";
 import { loginSchema } from "@/features/auth/model/demo-auth";
 import { allowAuthAttempt } from "@/features/auth/model/rate-limit";
+import { UserRole } from "@/generated/prisma/client";
 import { getPrisma } from "@/shared/lib/prisma";
 
 export async function POST(request: NextRequest) {
@@ -30,7 +31,7 @@ export async function POST(request: NextRequest) {
     const localUser = await getPrisma().user.findUniqueOrThrow({
       where: { id: data.user.id }, select: { role: true },
     });
-    return context.finish(authJson({ role: localUser.role }));
+    return context.finish(authJson({ role: localUser.role === UserRole.ADMIN ? "admin" : "user" }));
   } catch {
     await context.client.auth.signOut().catch(() => undefined);
     console.error("Authentication service failed during sign-in");
