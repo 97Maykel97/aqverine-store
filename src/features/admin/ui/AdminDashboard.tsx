@@ -103,6 +103,9 @@ export function AdminDashboard() {
   const [tab, setTab] = useState<AdminSection>("products");
   const [productPage, setProductPage] = useState(1);
   const [orderPage, setOrderPage] = useState(1);
+  const [orderNumberDraft, setOrderNumberDraft] = useState("");
+  const [orderNumber, setOrderNumber] = useState("");
+  const [orderStatus, setOrderStatus] = useState<AdminOrder["status"] | "ALL">("ALL");
   const [searchDraft, setSearchDraft] = useState("");
   const [productQuery, setProductQuery] = useState("");
   const [productStatus, setProductStatus] = useState<AdminProduct["status"] | "ALL">("ALL");
@@ -123,8 +126,13 @@ export function AdminDashboard() {
     enabled: tab === "products",
   });
   const orders = useQuery({
-    queryKey: ["admin-orders", orderPage],
-    queryFn: async () => ordersSchema.parse(await adminFetch(`/api/admin/orders?page=${orderPage}`)),
+    queryKey: ["admin-orders", orderPage, orderNumber, orderStatus],
+    queryFn: async () => {
+      const params = new URLSearchParams({ page: String(orderPage) });
+      if (orderNumber) params.set("number", orderNumber);
+      if (orderStatus !== "ALL") params.set("status", orderStatus);
+      return ordersSchema.parse(await adminFetch(`/api/admin/orders?${params}`));
+    },
     enabled: tab === "orders",
   });
   const action = useAdminAction(setMessage);
@@ -176,9 +184,17 @@ export function AdminDashboard() {
         </div>
       ) : tab === "orders" ? (
         <div aria-label="Заказы" id="admin-panel-orders" role="tabpanel">
+          <form className={styles.orderToolbar} onSubmit={(event) => { event.preventDefault(); setOrderPage(1); setOrderNumber(orderNumberDraft.replace(/\D/g, "")); }} role="search">
+            <label><span className={styles.visuallyHidden}>Номер заказа</span><input inputMode="numeric" onChange={(event) => setOrderNumberDraft(event.target.value)} placeholder="Номер заказа" type="search" value={orderNumberDraft} /></label>
+            <button type="submit">Найти</button>
+            <div aria-label="Статус заказа" className={styles.orderFilters}>
+              {([ ["ALL", "Все"], ["PAID", "Новые"], ["PROCESSING", "В работе"], ["COMPLETED", "Завершены"], ["PENDING_PAYMENT", "Ожидают оплаты"], ["CANCELLED", "Отменены"], ["REFUNDED", "Возвраты"] ] as const).map(([value, label]) =>
+                <button aria-pressed={orderStatus === value} key={value} onClick={() => { setOrderStatus(value); setOrderPage(1); }} type="button">{label}</button>)}
+            </div>
+          </form>
           {orders.isPending ? <p className={styles.state} role="status">Загружаем заказы…</p> :
             orders.isError ? <p className={styles.state} role="alert">Не удалось загрузить заказы. <button onClick={() => void orders.refetch()} type="button">Повторить</button></p> :
-              orders.data.items.length === 0 ? <p className={styles.state}>Заказов пока нет.</p> :
+              orders.data.items.length === 0 ? <p className={styles.state}>{orderNumber || orderStatus !== "ALL" ? "Заказов по выбранным условиям нет." : "Заказов пока нет."}</p> :
                 <div className={styles.orderList}>{orders.data.items.map((order) => <OrderCard action={action} key={order.id} order={order} />)}</div>}
           {orders.data && orders.data.total > 25 ? <Pagination onChange={setOrderPage} page={orderPage} total={orders.data.total} /> : null}
         </div>
@@ -429,10 +445,18 @@ function ImageEditor({ image, action }: { image: AdminImage; action: ReturnType<
 }
 
 function OrderCard({ order, action }: { order: AdminOrder; action: ReturnType<typeof useAdminAction> }) {
+  const paymentLabels: Record<string, string> = { PENDING: "Ожидается", PAID: "Оплачен", FAILED: "Ошибка", CANCELLED: "Отменён", REFUNDED: "Возврат" };
+  const step = order.status === "PAID" ? 1 : order.status === "PROCESSING" ? 2 : order.status === "COMPLETED" ? 3 : 0;
   return <article className={styles.orderCard}>
     <div className={styles.orderTop}><div><span className={styles.eyebrow}>ЗАКАЗ #{order.number} · {new Date(order.createdAt).toLocaleDateString("ru-RU")}</span><h3>{orderLabels[order.status]}</h3></div><strong>{formatPrice(order.totalMinor)}</strong></div>
-    <div className={styles.orderInfo}><span>Оплата: {order.payments[0]?.status ?? "—"}</span><span>{order.contactName}</span><span>{order.contactEmail}</span><span>{order.contactPhone}</span></div>
-    <ul>{order.items.map((item, index) => <li key={`${item.productName}-${index}`}>{item.productName} · {item.color} / {item.size} × {item.quantity}</li>)}</ul>
+    <div className={styles.orderProgress} aria-label="Этапы заказа">
+      {["Оплачен", "В работе", "Завершён"].map((label, index) => <span className={index < step ? styles.orderStepDone : ""} key={label}>{label}</span>)}
+    </div>
+    <div className={styles.orderDetails}>
+      <div><span className={styles.orderDetailLabel}>ПОКУПАТЕЛЬ</span><strong>{order.contactName}</strong><span>{order.contactEmail}</span><span>{order.contactPhone}</span></div>
+      <div><span className={styles.orderDetailLabel}>СОСТАВ ЗАКАЗА</span><ul>{order.items.map((item, index) => <li key={`${item.productName}-${index}`}>{item.productName} · {item.color} / {item.size} × {item.quantity}</li>)}</ul></div>
+      <div><span className={styles.orderDetailLabel}>ОПЛАТА</span><strong>{paymentLabels[order.payments[0]?.status ?? ""] ?? "Нет данных"}</strong><span>Статус подтверждает платёжный webhook</span></div>
+    </div>
     {order.status === "PAID" || order.status === "PROCESSING" ? <button className={styles.primaryButton} disabled={action.isPending} onClick={() => action.mutate({ path: `/api/admin/orders/${order.id}`, method: "PATCH", body: { status: order.status === "PAID" ? "PROCESSING" : "COMPLETED" } })} type="button">{order.status === "PAID" ? "Взять в работу ↗" : "Завершить заказ ↗"}</button> : null}
   </article>;
 }

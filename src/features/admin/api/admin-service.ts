@@ -170,10 +170,17 @@ export async function updateAdminVariant(variantId: string, input: AdminVariantU
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
-export async function listAdminOrders(page: number, limit: number) {
+export type AdminOrderFilters = { number?: number; status?: OrderStatus };
+
+export async function listAdminOrders(page: number, limit: number, filters: AdminOrderFilters = {}) {
   const prisma = getPrisma();
+  const where: Prisma.OrderWhereInput = {
+    ...(filters.number === undefined ? {} : { number: filters.number }),
+    ...(filters.status === undefined ? {} : { status: filters.status }),
+  };
   const [items, total] = await prisma.$transaction([
     prisma.order.findMany({
+      where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * limit, take: limit,
       select: {
         id: true, number: true, status: true, totalMinor: true, currency: true, createdAt: true,
@@ -182,7 +189,7 @@ export async function listAdminOrders(page: number, limit: number) {
         payments: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true } },
       },
     }),
-    prisma.order.count(),
+    prisma.order.count({ where }),
   ]);
   return { items, page, limit, total };
 }
