@@ -4,8 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { getStorageImageUrl } from "@/features/catalog/api/storage-image-url";
@@ -47,15 +47,15 @@ type AdminImage = z.infer<typeof imageSchema>;
 type AdminOrder = z.infer<typeof orderSchema>;
 
 const newProductSchema = z.object({
-  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-  name: z.string().trim().min(2),
-  description: z.string().trim().min(10),
+  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(120),
+  name: z.string().trim().min(2).max(120),
+  description: z.string().trim().min(10).max(5000),
   category: z.enum(["T-shirts", "Hoodies", "Shirts", "Trousers", "Outerwear", "Accessories"]),
-  price: z.string().regex(/^\d+(?:\.\d{1,2})?$/),
-  sku: z.string().trim().min(2),
-  color: z.string().trim().min(1),
-  size: z.string().trim().min(1),
-  stock: z.string().regex(/^\d+$/),
+  price: z.string().regex(/^\d+(?:\.\d{1,2})?$/).refine((value) => toMinorUnits(value) > 0 && toMinorUnits(value) <= 2_147_483_647),
+  sku: z.string().trim().min(2).max(100),
+  color: z.string().trim().min(1).max(80),
+  size: z.string().trim().min(1).max(30),
+  stock: z.string().regex(/^\d+$/).refine((value) => Number(value) <= 1_000_000),
 });
 type NewProductFields = z.infer<typeof newProductSchema>;
 
@@ -140,20 +140,24 @@ export function AdminDashboard() {
       <section aria-labelledby="admin-title" className={styles.page}>
       <div className={styles.topline}><strong>УПРАВЛЕНИЕ МАГАЗИНОМ</strong><Link href="/">Открыть витрину ↗</Link></div>
       <div className={styles.workspaceHeader}>
-        <div><h1 id="admin-title">{tab === "products" ? "ТОВАРЫ" : tab === "orders" ? "ЗАКАЗЫ" : tab === "store" ? "МАГАЗИН" : "ОБЗОР"}</h1>
-          <p>{tab === "products" ? "Каталог, варианты и остатки" : tab === "orders" ? "Обработка заказов магазина" : tab === "store" ? "Как покупатели видят AQVERINE" : "Всё важное в одном месте"}</p></div>
-        {tab === "products" ? <button className={styles.primaryButton} onClick={() => setNewProductOpen(true)} type="button">+ Новый товар</button> : null}
+        <div><h1 id="admin-title">{tab === "products" ? newProductOpen ? "НОВЫЙ ТОВАР" : "ТОВАРЫ" : tab === "orders" ? "ЗАКАЗЫ" : tab === "store" ? "МАГАЗИН" : "ОБЗОР"}</h1>
+          <p>{tab === "products" ? newProductOpen ? "Сохрани черновик, затем добавь остальные цвета и размеры." : "Каталог, варианты и остатки" : tab === "orders" ? "Обработка заказов магазина" : tab === "store" ? "Как покупатели видят AQVERINE" : "Всё важное в одном месте"}</p></div>
+        {tab === "products" && !newProductOpen ? <button className={styles.primaryButton} onClick={() => setNewProductOpen(true)} type="button">+ Новый товар</button> : null}
       </div>
-      <div aria-label="Сводка магазина" className={styles.metrics}>
+      {newProductOpen && tab === "products" ? null : <div aria-label="Сводка магазина" className={styles.metrics}>
         <div><span>{tab === "orders" ? "НОВЫЕ" : "ТОВАРЫ"}</span><strong>{overview.data ? tab === "orders" ? overview.data.paidOrders : overview.data.products : "—"}</strong></div>
         <div><span>{tab === "orders" ? "В РАБОТЕ" : "ЧЕРНОВИКИ"}</span><strong>{overview.data ? tab === "orders" ? overview.data.processingOrders : overview.data.drafts : "—"}</strong></div>
         <div><span>{tab === "orders" ? "ВСЕГО ЗАКАЗОВ" : "ЗАКАЗЫ В РАБОТЕ"}</span><strong>{overview.data ? tab === "orders" ? overview.data.orders : overview.data.processingOrders : "—"}</strong></div>
-      </div>
+      </div>}
       {overview.isError ? <p className={styles.state} role="alert">Не удалось загрузить сводку. <button onClick={() => void overview.refetch()} type="button">Повторить</button></p> : null}
       {message ? <p className={styles.notice} role="status">{message}</p> : null}
 
       {tab === "products" ? (
         <div aria-label="Товары" id="admin-panel-products" role="tabpanel">
+          {newProductOpen ? <NewProductForm onClose={() => setNewProductOpen(false)} onCreated={(slug, photoError) => {
+            setMessage(photoError ? `Черновик создан, но фотография не загрузилась: ${photoError}` : "Черновик товара создан. Можно добавить другие цвета и размеры.");
+            setProductStatus("ALL"); setProductPage(1); setSearchDraft(slug); setProductQuery(slug); setNewProductOpen(false);
+          }} /> : <>
           <form className={styles.productToolbar} onSubmit={(event) => { event.preventDefault(); setProductPage(1); setProductQuery(searchDraft.trim()); }} role="search">
             <label><span className={styles.visuallyHidden}>Найти товар или SKU</span><input onChange={(event) => setSearchDraft(event.target.value)} placeholder="Найти товар или SKU" type="search" value={searchDraft} /></label>
             <button type="submit">Найти</button>
@@ -161,7 +165,6 @@ export function AdminDashboard() {
               {productFilters.map((filter) => <button aria-pressed={productStatus === filter.value} key={filter.value} onClick={() => { setProductStatus(filter.value); setProductPage(1); }} type="button">{filter.label}</button>)}
             </div>
           </form>
-          {newProductOpen ? <NewProductForm onClose={() => setNewProductOpen(false)} onCreated={() => { setMessage("Черновик товара создан."); setProductPage(1); }} /> : null}
           {products.isPending ? <p className={styles.state} role="status">Загружаем товары…</p> :
             products.isError ? <p className={styles.state} role="alert">Не удалось загрузить товары. <button onClick={() => void products.refetch()} type="button">Повторить</button></p> :
               products.data.items.length === 0 ? <p className={styles.state}>{productQuery || productStatus !== "ALL" ? "По этим условиям товаров нет. Измени поиск или фильтр." : "Товаров пока нет. Создай первый черновик выше."}</p> :
@@ -169,6 +172,7 @@ export function AdminDashboard() {
                   <ProductEditor action={action} key={product.id} product={product} />
                 ))}</div>}
           {products.data && products.data.total > 25 ? <Pagination onChange={setProductPage} page={productPage} total={products.data.total} /> : null}
+          </>}
         </div>
       ) : tab === "orders" ? (
         <div aria-label="Заказы" id="admin-panel-orders" role="tabpanel">
@@ -198,48 +202,96 @@ function Pagination({ page, total, onChange }: { page: number; total: number; on
   </div>;
 }
 
-function NewProductForm({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+function NewProductForm({ onClose, onCreated }: { onClose: () => void; onCreated: (slug: string, photoError: string) => void }) {
   const client = useQueryClient();
   const [error, setError] = useState("");
+  const [photoError, setPhotoError] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const form = useForm<NewProductFields>({
     resolver: zodResolver(newProductSchema),
-    defaultValues: { category: "T-shirts", price: "29.00", stock: "0", size: "M" },
+    defaultValues: { category: "T-shirts", price: "", stock: "0", size: "M" },
   });
+  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
+  const name = useWatch({ control: form.control, name: "name" })?.trim() || "Название товара";
+  const price = useWatch({ control: form.control, name: "price" }) ?? "";
+  const previewPrice = /^\d+(?:\.\d{1,2})?$/.test(price) ? formatPrice(toMinorUnits(price)) : "$—";
+  const choosePhoto = (file: File | undefined) => {
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setPhotoError("Выбери JPEG, PNG или WebP до 5 МБ.");
+      return;
+    }
+    setPhotoError("");
+    setPhoto(file);
+    setPreviewUrl(URL.createObjectURL(file));
+  };
   const submit = form.handleSubmit(async (values) => {
     setError("");
     try {
-      await adminFetch("/api/admin/products", "POST", {
+      const created = z.object({ id: z.uuid() }).parse(await adminFetch("/api/admin/products", "POST", {
         slug: values.slug, name: values.name, description: values.description,
         category: values.category, priceMinor: toMinorUnits(values.price),
         variants: [{ sku: values.sku, color: values.color, size: values.size, stock: Number(values.stock) }],
-      });
-      form.reset();
-      onClose();
-      await client.invalidateQueries({ queryKey: ["admin-products"] });
-      onCreated();
+      }));
+      let uploadError = "";
+      if (photo) {
+        const upload = new FormData();
+        upload.set("file", photo);
+        upload.set("altText", `${values.name}, ${values.color}`);
+        upload.set("color", values.color);
+        upload.set("sortOrder", "0");
+        try {
+          const response = await fetch(`/api/admin/products/${created.id}/images`, {
+            method: "POST", credentials: "same-origin", body: upload,
+          });
+          if (!response.ok) {
+            const parsed = z.object({ message: z.string() }).safeParse(await response.json());
+            throw new Error(parsed.success ? parsed.data.message : "Не удалось загрузить фотографию.");
+          }
+        } catch (caught) {
+          uploadError = caught instanceof Error ? caught.message : "Не удалось загрузить фотографию.";
+        }
+      }
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["admin-products"] }),
+        client.invalidateQueries({ queryKey: ["admin-overview"] }),
+      ]);
+      onCreated(values.slug, uploadError);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Не удалось создать товар.");
     }
   });
-  return <div className={styles.createPanel}>
-    <div><h2>Новый товар</h2><p>Сначала сохраним черновик. После этого добавь фото и опубликуй товар.</p></div>
-    <button className={styles.textButton} onClick={onClose} type="button">Отменить</button>
-    <form className={styles.formGrid} noValidate onSubmit={(event) => { void submit(event); }}>
-      <label>Название<input aria-invalid={Boolean(form.formState.errors.name)} {...form.register("name")} /></label>
-      <label>Адрес товара (slug)<input aria-invalid={Boolean(form.formState.errors.slug)} placeholder="city-shirt" {...form.register("slug")} /></label>
-      <label>Категория<select {...form.register("category")}><option value="T-shirts">Футболки</option><option value="Hoodies">Худи</option><option value="Shirts">Рубашки</option><option value="Trousers">Брюки</option><option value="Outerwear">Верхняя одежда</option><option value="Accessories">Аксессуары</option></select></label>
-      <label>Цена, $<input inputMode="decimal" {...form.register("price")} /></label>
-      <label className={styles.wide}>Описание<textarea rows={3} {...form.register("description")} /></label>
-      <h3 className={styles.wide}>Первый цвет и размер</h3>
-      <label>Артикул (SKU)<input {...form.register("sku")} /></label>
-      <label>Цвет<input {...form.register("color")} /></label>
-      <label>Размер<input {...form.register("size")} /></label>
-      <label>Остаток<input inputMode="numeric" {...form.register("stock")} /></label>
-      {Object.values(form.formState.errors).length ? <p className={styles.wide} role="alert">Проверь название, slug, описание, цену и первый вариант.</p> : null}
-      {error ? <p className={styles.wide} role="alert">{error}</p> : null}
-      <button className={styles.primaryButton} disabled={form.formState.isSubmitting} type="submit">Сохранить черновик ↗</button>
-    </form>
-  </div>;
+  return <form className={styles.creationLayout} method="post" noValidate onSubmit={(event) => { void submit(event); }}>
+    <div className={styles.creationMain}>
+      <section className={styles.creationSection}><h2>Основное</h2><div className={styles.formGrid}>
+        <label>Название<input aria-invalid={Boolean(form.formState.errors.name)} placeholder="Например, футболка City" {...form.register("name")} />{form.formState.errors.name ? <small role="alert">Укажи название от 2 до 120 символов.</small> : null}</label>
+        <label>Адрес товара (slug)<input aria-invalid={Boolean(form.formState.errors.slug)} placeholder="city-t-shirt" {...form.register("slug")} />{form.formState.errors.slug ? <small role="alert">Используй латинские буквы, цифры и дефисы.</small> : null}</label>
+        <label>Категория<select {...form.register("category")}><option value="T-shirts">Футболки</option><option value="Hoodies">Худи</option><option value="Shirts">Рубашки</option><option value="Trousers">Брюки</option><option value="Outerwear">Верхняя одежда</option><option value="Accessories">Аксессуары</option></select></label>
+        <label>Цена, $<input aria-invalid={Boolean(form.formState.errors.price)} inputMode="decimal" placeholder="29.00" {...form.register("price")} />{form.formState.errors.price ? <small role="alert">Укажи цену в долларах, например 29.00.</small> : null}</label>
+        <label className={styles.wide}>Описание<textarea aria-invalid={Boolean(form.formState.errors.description)} rows={4} {...form.register("description")} />{form.formState.errors.description ? <small role="alert">Добавь описание от 10 символов.</small> : null}</label>
+      </div></section>
+      <section className={styles.creationSection}><h2>Первый цвет и размер</h2><p>Каждая комбинация цвета и размера имеет собственный остаток. Остальные добавишь после сохранения.</p><div className={styles.formGrid}>
+        <label>Артикул (SKU)<input aria-invalid={Boolean(form.formState.errors.sku)} {...form.register("sku")} /></label>
+        <label>Цвет<input aria-invalid={Boolean(form.formState.errors.color)} placeholder="Белый" {...form.register("color")} /></label>
+        <label>Размер<input aria-invalid={Boolean(form.formState.errors.size)} placeholder="M" {...form.register("size")} /></label>
+        <label>Остаток<input aria-invalid={Boolean(form.formState.errors.stock)} inputMode="numeric" {...form.register("stock")} /></label>
+        {Object.values(form.formState.errors).some(Boolean) ? <p className={styles.wide} role="alert">Проверь обязательные поля товара и первого цвета с размером.</p> : null}
+      </div></section>
+    </div>
+    <aside className={styles.creationAside}><h2>Фотография и предпросмотр</h2>
+      <div className={styles.previewPhoto}>{previewUrl ? <Image alt={`Предпросмотр: ${name}`} fill sizes="(max-width: 900px) 100vw, 360px" src={previewUrl} unoptimized /> : <span>Фото товара появится здесь</span>}</div>
+      <label className={styles.photoSelect}>Выбрать фото<input accept="image/jpeg,image/png,image/webp" onChange={(event) => { choosePhoto(event.target.files?.[0]); }} type="file" /></label>
+      {photoError ? <p role="alert">{photoError}</p> : null}
+      <div className={styles.previewCard}><strong>{name}</strong><span>{previewPrice}</span></div>
+      <p>Фотография загрузится после сохранения черновика. Для публикации товару нужны фото и активный цвет с размером.</p>
+    </aside>
+    <div className={styles.creationFooter}>
+      {error ? <p role="alert">{error}</p> : null}
+      <button className={styles.textButton} onClick={onClose} type="button">Отменить</button>
+      <button className={styles.primaryButton} disabled={form.formState.isSubmitting} type="submit">{form.formState.isSubmitting ? "Сохраняем…" : "Сохранить черновик"}</button>
+    </div>
+  </form>;
 }
 
 function ProductEditor({ product, action }: { product: AdminProduct; action: ReturnType<typeof useAdminAction> }) {
