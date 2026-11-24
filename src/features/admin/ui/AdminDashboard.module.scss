@@ -38,7 +38,7 @@
 .productThumb img { object-fit: cover; }
 .details { display: grid; gap: 2rem; padding: 1.2rem; border-top: 1px solid #d7d2c9; }
 .details .formGrid { padding: 0; }
-.details .formGrid button { justify-self: start; }
+.details .formGrid > button { justify-self: start; }
 .details .formGrid .dangerButton { border-color: #b43225; color: #a2291f; }
 .details .formGrid .dangerButton:hover { background: #b43225; color: #fff; }
 .subsection { display: grid; gap: .9rem; }
@@ -127,6 +127,14 @@
 .mobileMeta { display: none; }
 .productSummary > button { min-height: 38px; padding: .5rem .65rem; border-color: #ddd9d3; border-radius: 6px; white-space: nowrap; }
 .details { background: #fbfaf7; }
+.details, .subsection, .details .formGrid, .variant, .imageRow, .inlineForm { min-width: 0; }
+.details .formGrid input, .details .formGrid select, .details .formGrid textarea, .variant input, .imageRow input, .inlineForm input { max-width: 100%; }
+.editorActions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .55rem; padding-top: .5rem; }
+.editorActions button { justify-self: auto; min-height: 44px; padding: .65rem .9rem; border: 1px solid #d5d0c8; border-radius: 7px; background: #fff; color: #171717; font: inherit; font-size: .82rem; font-weight: 800; cursor: pointer; }
+.editorActions .editorSave { border-color: #171717; background: #171717; color: #fff; }
+.editorActions .dangerButton { border-color: #c64631; color: #a52c1e; }
+.editorActions button:hover { border-color: #171717; background: #171717; color: #fff; }
+.editorActions button:focus-visible { outline: 2px solid #294bc9; outline-offset: 2px; }
 .createPanel { grid-template-columns: 1fr auto; margin: 0 0 1.2rem; border: 1px solid #ddd9d3; border-radius: 12px; background: #fff; color: #171717; }
 .createPanel p { color: #69655f; }
 .createPanel .formGrid { border-top: 1px solid #ddd9d3; }
@@ -177,6 +185,7 @@
 .orderFilters { display: flex; flex-wrap: wrap; gap: .3rem; }
 .orderFilters button { min-height: 46px; padding: .65rem .85rem; border: 1px solid #ddd9d3; border-radius: 7px; background: #fff; color: #171717; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
 .orderFilters button[aria-pressed='true'] { border-color: #ff5b3d; background: #ff5b3d; }
+.mobileOrderSelect { display: none; }
 .orderToolbar button:focus-visible, .orderToolbar input:focus-visible { outline: 2px solid #294bc9; outline-offset: 2px; }
 .orderList { gap: .9rem; }
 .orderCard { border-color: #ddd9d3; border-radius: 12px; }
@@ -199,16 +208,27 @@
   .productSummary { grid-template-columns: 70px minmax(160px, 2fr) 1fr 1fr auto; }
   .productSummary .productNumber:last-of-type, .productPrice { display: none; }
 }
-@media (max-width: 760px) {
-  .orderDetails { grid-template-columns: 1fr 1fr; }
-  .orderDetails > div:last-child { grid-column: 1 / -1; }
-  .orderFilters { flex-wrap: nowrap; width: 100%; overflow-x: auto; }
-  .orderFilters button { flex: 0 0 auto; }
+@media (max-width: 980px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .page { min-height: 0; }
+}
+@media (max-width: 1100px) {
+  .variant { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .variant > div:first-child { grid-column: 1 / -1; }
+  .imageRow { grid-template-columns: 64px minmax(0, 1fr); }
+  .imageRow label { grid-column: 1 / -1; }
+  .inlineForm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+  .inlineForm > input, .inlineForm label { min-width: 0; width: 100%; }
+  .inlineForm label, .inlineForm button { grid-column: 1 / -1; }
+}
+@media (max-width: 820px) {
   .creationLayout { grid-template-columns: 1fr; }
   .creationAside { position: static; }
   .previewPhoto { max-height: 400px; }
-  .workspace { grid-template-columns: 1fr; }
-  .page { min-height: 0; }
+}
+@media (max-width: 760px) {
+  .orderDetails { grid-template-columns: 1fr 1fr; }
+  .orderDetails > div:last-child { grid-column: 1 / -1; }
   .workspaceHeader { align-items: start; }
   .metrics > div { min-height: 90px; padding: .8rem; }
   .productSummary { grid-template-columns: 56px minmax(0, 1fr) auto; gap: .6rem; }
@@ -218,25 +238,52 @@
   .productSummary > button { grid-column: auto; }
   .overviewActions { grid-template-columns: 1fr; }
 }
+@media (max-width: 600px) {
+  .page { padding: 0 1rem 3rem; }
+  .topline { gap: .5rem; }
+  .topline strong { max-width: 9rem; line-height: 1.35; }
+  .topline a { max-width: 9rem; text-align: right; line-height: 1.35; }
+  .workspaceHeader { display: grid; gap: .9rem; padding: 1.4rem 0 1.2rem; }
+  .workspaceHeader h1 { font-size: clamp(2.05rem, 9vw, 2.75rem); overflow-wrap: anywhere; }
+  .workspaceHeader p { font-size: .87rem; line-height: 1.4; }
+  .workspaceHeader .primaryButton { width: 100%; }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 1.35rem; }
+  .metrics > div { min-height: 86px; padding: .8rem 1rem; }
+  .metrics > div:nth-child(3) { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; min-height: 62px; border-top: 1px solid #ddd9d3; border-left: 0; }
+  .metrics span { font-size: .68rem; line-height: 1.25; }
+  .metrics strong { font-size: 2rem; }
+  .overviewActions { gap: .55rem; }
+  .overviewActions button { min-height: 88px; padding: .95rem 1rem; }
+  .overviewActions strong { font-size: 1.08rem; }
+  .overviewActions span { font-size: .76rem; line-height: 1.35; }
+  .recentOrders { margin-top: 1.45rem; }
+  .recentHeading { align-items: start; }
+  .recentHeading h2 { font-size: 1.5rem; }
+  .productToolbar, .orderToolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; }
+  .productToolbar > label, .orderToolbar > label:not(.mobileOrderSelect) { min-width: 0; }
+  .productToolbar > button, .orderToolbar > button { min-width: 70px; }
+  .filterTabs { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; width: 100%; }
+  .filterTabs button { min-width: 0; min-height: 42px; padding: .5rem .35rem; font-size: .77rem; }
+  .orderFilters { display: none; }
+  .orderToolbar .mobileOrderSelect { display: grid; grid-column: 1 / -1; gap: .35rem; width: 100%; color: #59554f; font-size: .78rem; font-weight: 800; }
+  .mobileOrderSelect select { width: 100%; min-height: 46px; padding: .65rem .85rem; border: 1px solid #cfcac0; border-radius: 8px; background: #fff; color: #171717; font: inherit; font-size: .9rem; }
+  .mobileOrderSelect select:focus-visible { outline: 2px solid #294bc9; outline-offset: 2px; }
+  .editorActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .editorActions button { min-width: 0; padding: .6rem .5rem; }
+  .editorActions .editorSave { grid-column: 1 / -1; }
+  .variant, .imageRow { padding: .9rem 0; gap: .6rem; }
+  .variant button, .imageRow button { min-height: 44px; border-radius: 7px; }
+  .inlineForm input[type='file'] { font-size: .72rem; }
+  .orderProgress span { display: grid; place-items: center; min-height: 42px; padding: .4rem .25rem; font-size: .7rem; line-height: 1.2; text-align: center; }
+}
 @media (max-width: 480px) {
   .recentList > div { grid-template-columns: auto 1fr auto; gap: .4rem .6rem; }
   .recentList b { grid-column: 2; }
   .recentList strong:last-child { grid-column: 3; grid-row: 1 / 3; }
   .orderTop > strong { font-size: 1.2rem; }
-  .orderProgress span { padding: .45rem .3rem; font-size: .63rem; text-align: center; }
   .orderDetails { grid-template-columns: 1fr; }
   .orderDetails > div:last-child { grid-column: auto; }
   .creationFooter > button { flex: 1 1 140px; }
-  .workspaceHeader { display: grid; }
-  .workspaceHeader h1 { font-size: 2.45rem; }
-  .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .metrics > div { padding: .7rem .55rem; }
-  .metrics span { font-size: .56rem; }
-  .metrics strong { font-size: 1.8rem; }
-  .productToolbar > label { flex-basis: 100%; }
-  .productToolbar > button { flex: 1; }
-  .filterTabs { width: 100%; overflow-x: auto; flex-wrap: nowrap; }
-  .filterTabs button { flex: 0 0 auto; }
   .productSummary { grid-template-columns: 50px minmax(0, 1fr); }
   .productSummary > button { grid-column: 1 / -1; }
   .productSummary .mobileMeta { grid-column: 2; }

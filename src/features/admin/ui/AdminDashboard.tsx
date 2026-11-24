@@ -147,6 +147,11 @@ export function AdminDashboard() {
     { value: "ALL", label: "Все" }, { value: "PUBLISHED", label: "Опубликованы" },
     { value: "DRAFT", label: "Черновики" }, { value: "ARCHIVED", label: "Архив" },
   ];
+  const orderFilters = [
+    ["ALL", "Все заказы"], ["PAID", "Новые"], ["PROCESSING", "В работе"],
+    ["COMPLETED", "Завершены"], ["PENDING_PAYMENT", "Ожидают оплаты"],
+    ["CANCELLED", "Отменены"], ["REFUNDED", "Возвраты"],
+  ] as const;
 
   return (
     <div className={styles.workspace}>
@@ -194,9 +199,10 @@ export function AdminDashboard() {
             <label><span className={styles.visuallyHidden}>Номер заказа</span><input inputMode="numeric" onChange={(event) => setOrderNumberDraft(event.target.value)} placeholder="Номер заказа" type="search" value={orderNumberDraft} /></label>
             <button type="submit">Найти</button>
             <div aria-label="Статус заказа" className={styles.orderFilters}>
-              {([ ["ALL", "Все"], ["PAID", "Новые"], ["PROCESSING", "В работе"], ["COMPLETED", "Завершены"], ["PENDING_PAYMENT", "Ожидают оплаты"], ["CANCELLED", "Отменены"], ["REFUNDED", "Возвраты"] ] as const).map(([value, label]) =>
+              {orderFilters.map(([value, label]) =>
                 <button aria-pressed={orderStatus === value} key={value} onClick={() => { setOrderStatus(value); setOrderPage(1); }} type="button">{label}</button>)}
             </div>
+            <label className={styles.mobileOrderSelect}>Статус заказа<select onChange={(event) => { setOrderStatus(orderFilters.find(([value]) => value === event.target.value)?.[0] ?? "ALL"); setOrderPage(1); }} value={orderStatus}>{orderFilters.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           </form>
           {orders.isPending ? <p className={styles.state} role="status">Загружаем заказы…</p> :
             orders.isError ? <p className={styles.state} role="alert">Не удалось загрузить заказы. <button onClick={() => void orders.refetch()} type="button">Повторить</button></p> :
@@ -389,7 +395,8 @@ function ProductEditor({ product, action }: { product: AdminProduct; action: Ret
         <label>Состав<input onChange={(event) => setComposition(event.target.value)} value={composition} /></label>
         <label className={styles.wide}>Описание<textarea onChange={(event) => setDescription(event.target.value)} rows={3} value={description} /></label>
         <label className={styles.wide}>Уход<input onChange={(event) => setCareInstructions(event.target.value)} value={careInstructions} /></label>
-        <button disabled={action.isPending} onClick={saveProduct} type="button">Сохранить товар</button>
+        <div className={styles.editorActions}>
+        <button className={styles.editorSave} disabled={action.isPending} onClick={saveProduct} type="button">Сохранить товар</button>
         {product.status === "PUBLISHED" ? <button disabled={action.isPending} onClick={() => action.mutate({ path: `/api/admin/products/${product.id}`, method: "PATCH", body: { status: "DRAFT" } })} type="button">Скрыть с витрины</button> :
           product.status === "ARCHIVED" ? <button disabled={action.isPending} onClick={() => action.mutate({ path: `/api/admin/products/${product.id}`, method: "PATCH", body: { status: "DRAFT" } })} type="button">Вернуть из архива</button> :
             <button disabled={action.isPending} onClick={() => action.mutate({ path: `/api/admin/products/${product.id}`, method: "PATCH", body: { status: "PUBLISHED" } })} type="button">Опубликовать</button>}
@@ -403,6 +410,7 @@ function ProductEditor({ product, action }: { product: AdminProduct; action: Ret
             action.mutate({ path: `/api/admin/products/${product.id}`, method: "DELETE" });
           }
         }} type="button">Удалить черновик</button> : null}
+        </div>
       </div>
       <div className={styles.subsection}><h4>Варианты и остатки</h4>
         <div className={styles.variantList}>{product.variants.map((variant) => <VariantEditor action={action} key={variant.id} variant={variant} />)}</div>
