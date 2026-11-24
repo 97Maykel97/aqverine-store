@@ -280,3 +280,14 @@ model PaymentWebhookEvent {
   @@index([paymentId, receivedAt(sort: Desc)])
   @@map("payment_webhook_events")
 }
+
+model StorefrontContent {
+  id          Int       @id
+  draft       Json      @db.JsonB
+  published   Json      @db.JsonB
+  version     Int       @default(1)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+
+  @@map("storefront_content")
+}

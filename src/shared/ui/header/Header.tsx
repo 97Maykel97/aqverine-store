@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { useCart } from "@/features/cart/ui/CartProvider";
 import { searchProducts } from "@/features/catalog/model/catalog-discovery";
 import { categories, formatPrice } from "@/features/catalog/model/mock-products";
+import { defaultStorefrontContent, storefrontContentSchema } from "@/shared/model/storefront-content";
 
 import styles from "./Header.module.scss";
 
@@ -19,9 +20,19 @@ export function Header() {
   const [panel, setPanel] = useState<Panel>(null);
   const [query, setQuery] = useState("");
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
+  const [announcement, setAnnouncement] = useState(defaultStorefrontContent.announcement);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const results = searchProducts(catalogProducts, query).slice(0, 4);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/storefront/content", { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => response.ok ? storefrontContentSchema.parse(await response.json()) : null)
+      .then((content) => { if (content) setAnnouncement(content.announcement); })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -56,7 +67,7 @@ export function Header() {
 
   return (
     <header className={styles.header}>
-      <Link className={styles.announcement} href="/catalog">Новая коллекция уже здесь <span aria-hidden="true">↗</span></Link>
+      <Link className={styles.announcement} href="/catalog">{announcement} <span aria-hidden="true">↗</span></Link>
       <div className={styles.inner}>
         <Link className={styles.logo} href="/" aria-label="AQVERINE — на главную">AQVERINE</Link>
         <nav className={styles.navigation} aria-label="Основная навигация"><Link href="/catalog">Каталог</Link><Link href="/#about">О бренде</Link></nav>

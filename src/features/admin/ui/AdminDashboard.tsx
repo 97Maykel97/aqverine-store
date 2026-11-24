@@ -11,6 +11,7 @@ import { z } from "zod";
 import { getStorageImageUrl } from "@/features/catalog/api/storage-image-url";
 import { formatPrice } from "@/features/catalog/model/mock-products";
 import { AdminNavigation, type AdminSection } from "./AdminNavigation";
+import { StorefrontEditor } from "./StorefrontEditor";
 
 import styles from "./AdminDashboard.module.scss";
 
@@ -135,6 +136,11 @@ export function AdminDashboard() {
     },
     enabled: tab === "orders",
   });
+  const recentOrders = useQuery({
+    queryKey: ["admin-recent-orders"],
+    queryFn: async () => ordersSchema.parse(await adminFetch("/api/admin/orders?page=1")),
+    enabled: tab === "overview",
+  });
   const action = useAdminAction(setMessage);
   const selectSection = (section: AdminSection) => { setMessage(""); setTab(section); };
   const productFilters: { value: AdminProduct["status"] | "ALL"; label: string }[] = [
@@ -203,8 +209,13 @@ export function AdminDashboard() {
         <button onClick={() => selectSection("products")} type="button"><strong>Каталог товаров</strong><span>Редактировать карточки, цены и остатки ↗</span></button>
         <button onClick={() => selectSection("orders")} type="button"><strong>Заказы</strong><span>Посмотреть оплаченные и активные заказы ↗</span></button>
         <button onClick={() => selectSection("store")} type="button"><strong>Витрина</strong><span>Посмотреть сайт и материалы главной ↗</span></button>
-      </div></div> : null}
-      {tab === "store" ? <div id="admin-panel-store" role="tabpanel"><p className={styles.state}>Раздел витрины готовится. <Link href="/">Открыть магазин ↗</Link></p></div> : null}
+      </div><section className={styles.recentOrders}>
+        <div className={styles.recentHeading}><div><span className={styles.eyebrow}>СЕЙЧАС В МАГАЗИНЕ</span><h2>Последние заказы</h2></div><button onClick={() => selectSection("orders")} type="button">Все заказы ↗</button></div>
+        {recentOrders.isPending ? <p className={styles.state} role="status">Загружаем последние заказы…</p> : recentOrders.isError ? <p className={styles.state} role="alert">Не удалось загрузить заказы. <button onClick={() => void recentOrders.refetch()} type="button">Повторить</button></p> : recentOrders.data.items.length ?
+          <div className={styles.recentList}>{recentOrders.data.items.slice(0, 5).map((order) => <div key={order.id}><strong>#{order.number}</strong><span>{new Date(order.createdAt).toLocaleDateString("ru-RU")}</span><b>{orderLabels[order.status]}</b><strong>{formatPrice(order.totalMinor)}</strong></div>)}</div> :
+          <p className={styles.state}>Заказов пока нет. Новые заказы появятся здесь после оформления.</p>}
+      </section></div> : null}
+      {tab === "store" ? <div id="admin-panel-store" role="tabpanel"><StorefrontEditor /></div> : null}
       </section>
     </div>
   );

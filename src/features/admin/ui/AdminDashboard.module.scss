@@ -138,6 +138,17 @@
 .overviewActions button:hover { border-color: #294bc9; }
 .overviewActions strong { font-size: 1.3rem; }
 .overviewActions span { color: #69655f; font-size: .82rem; }
+.recentOrders { margin-top: 2rem; }
+.recentHeading { display: flex; justify-content: space-between; align-items: end; gap: 1rem; margin-bottom: 1rem; }
+.recentHeading h2 { margin: .35rem 0 0; font-size: clamp(1.5rem, 2.5vw, 2.1rem); letter-spacing: -.05em; }
+.recentHeading button { min-height: 44px; border: 0; background: transparent; color: #294bc9; font: inherit; font-size: .82rem; font-weight: 900; cursor: pointer; }
+.recentHeading button:focus-visible { outline: 2px solid #294bc9; outline-offset: 2px; }
+.recentList { overflow: hidden; border: 1px solid #ddd9d3; border-radius: 12px; background: #fff; }
+.recentList > div { display: grid; grid-template-columns: .5fr .8fr 1fr auto; align-items: center; gap: 1rem; min-height: 64px; padding: .85rem 1rem; font-size: .85rem; }
+.recentList > div + div { border-top: 1px solid #eeeae3; }
+.recentList span { color: #6a655f; }
+.recentList b { font-size: .75rem; }
+.recentList strong:last-child { text-align: right; }
 .creationLayout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, .85fr); gap: 1rem; align-items: start; }
 .creationMain { display: grid; gap: 1rem; min-width: 0; }
 .creationSection, .creationAside { min-width: 0; padding: clamp(1rem, 2vw, 1.6rem); border: 1px solid #ddd9d3; border-radius: 12px; background: #fff; }
@@ -208,6 +219,9 @@
   .overviewActions { grid-template-columns: 1fr; }
 }
 @media (max-width: 480px) {
+  .recentList > div { grid-template-columns: auto 1fr auto; gap: .4rem .6rem; }
+  .recentList b { grid-column: 2; }
+  .recentList strong:last-child { grid-column: 3; grid-row: 1 / 3; }
   .orderTop > strong { font-size: 1.2rem; }
   .orderProgress span { padding: .45rem .3rem; font-size: .63rem; text-align: center; }
   .orderDetails { grid-template-columns: 1fr; }
