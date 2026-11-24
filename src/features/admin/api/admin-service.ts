@@ -52,7 +52,7 @@ export async function getAdminOverview() {
     prisma.product.count({ where: { status: ProductStatus.ARCHIVED } }),
     prisma.order.count(),
     prisma.order.count({ where: { status: OrderStatus.PAID } }),
-    prisma.order.count({ where: { status: OrderStatus.PROCESSING } }),
+    prisma.order.count({ where: { status: { in: [OrderStatus.PROCESSING, OrderStatus.READY_FOR_PICKUP] } } }),
   ]);
   return { products, published, drafts, archived, orders, paidOrders, processingOrders };
 }
@@ -194,8 +194,9 @@ export async function listAdminOrders(page: number, limit: number, filters: Admi
   return { items, page, limit, total };
 }
 
-export async function advanceAdminOrder(orderId: string, next: "PROCESSING" | "COMPLETED") {
-  const expected = next === OrderStatus.PROCESSING ? OrderStatus.PAID : OrderStatus.PROCESSING;
+export async function advanceAdminOrder(orderId: string, next: "PROCESSING" | "READY_FOR_PICKUP" | "COMPLETED") {
+  const expected = next === OrderStatus.PROCESSING ? OrderStatus.PAID :
+    next === OrderStatus.READY_FOR_PICKUP ? OrderStatus.PROCESSING : OrderStatus.READY_FOR_PICKUP;
   const result = await getPrisma().order.updateMany({ where: { id: orderId, status: expected }, data: { status: next } });
   if (!result.count) throw new AdminDomainError("INVALID_TRANSITION");
   return { id: orderId, status: next };

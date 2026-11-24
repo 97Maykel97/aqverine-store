@@ -43,6 +43,7 @@ export async function applyVerifiedPaymentEvent(event: VerifiedPaymentEvent) {
         payment.order.status === OrderStatus.PENDING_PAYMENT) ||
       (event.outcome === "refunded" && payment.status === PaymentStatus.PAID &&
         (payment.order.status === OrderStatus.PAID || payment.order.status === OrderStatus.PROCESSING ||
+          payment.order.status === OrderStatus.READY_FOR_PICKUP ||
           payment.order.status === OrderStatus.COMPLETED))
     );
 

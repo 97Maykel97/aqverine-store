@@ -26,6 +26,7 @@ enum OrderStatus {
   PENDING_PAYMENT @map("pending_payment")
   PAID            @map("paid")
   PROCESSING      @map("processing")
+  READY_FOR_PICKUP @map("ready_for_pickup")
   COMPLETED       @map("completed")
   CANCELLED       @map("cancelled")
   REFUNDED        @map("refunded")
