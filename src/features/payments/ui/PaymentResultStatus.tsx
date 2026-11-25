@@ -11,7 +11,7 @@ import styles from "./PaymentResultPreview.module.scss";
 
 const orderStatusSchema = z.object({
   number: z.number().int().positive(),
-  status: z.enum(["PENDING_PAYMENT", "PAID", "PROCESSING", "COMPLETED", "CANCELLED", "REFUNDED"]),
+  status: z.enum(["PENDING_PAYMENT", "PAID", "PROCESSING", "READY_FOR_PICKUP", "COMPLETED", "CANCELLED", "REFUNDED"]),
   paymentStatus: z.enum(["PENDING", "PAID", "FAILED", "CANCELLED", "REFUNDED"]).nullable(),
 });
 
@@ -40,7 +40,7 @@ function PaymentResultContent({ orderId }: { orderId: string }) {
     refetchInterval: (current) => current.state.data?.status === "PENDING_PAYMENT" ? 4000 : false,
   });
   const status = query.data;
-  const paid = status && ["PAID", "PROCESSING", "COMPLETED"].includes(status.status) && status.paymentStatus === "PAID";
+  const paid = status && ["PAID", "PROCESSING", "READY_FOR_PICKUP", "COMPLETED"].includes(status.status) && status.paymentStatus === "PAID";
   const cancelled = status?.status === "CANCELLED";
   const refunded = status?.status === "REFUNDED";
   const canRetry = status?.status === "CANCELLED" &&

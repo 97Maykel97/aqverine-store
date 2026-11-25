@@ -21,8 +21,9 @@ import styles from "./AccountDashboard.module.scss";
 const orderLabels: Record<AccountOrders["items"][number]["status"], string> = {
   PENDING_PAYMENT: "Ожидает оплаты",
   PAID: "Оплачен",
-  PROCESSING: "Готовится",
-  COMPLETED: "Завершён",
+  PROCESSING: "Собираем заказ",
+  READY_FOR_PICKUP: "Готов к выдаче",
+  COMPLETED: "Выдан",
   CANCELLED: "Отменён",
   REFUNDED: "Возврат оформлен",
 };
@@ -67,7 +68,7 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
     placeholderData: keepPreviousData,
     staleTime: 30_000,
     refetchInterval: (query) => query.state.status !== "error" && query.state.data?.items.some((order) =>
-      order.status === "PENDING_PAYMENT" || order.status === "PAID" || order.status === "PROCESSING"
+      order.status === "PENDING_PAYMENT" || order.status === "PAID" || order.status === "PROCESSING" || order.status === "READY_FOR_PICKUP"
     ) ? 30_000 : false,
     refetchIntervalInBackground: false,
   });

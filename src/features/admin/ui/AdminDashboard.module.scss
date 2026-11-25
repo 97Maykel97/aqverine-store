@@ -192,7 +192,7 @@
 .orderTop { align-items: center; }
 .orderTop h3 { margin: .45rem 0 0; font-size: 1.6rem; }
 .orderTop > strong { white-space: nowrap; font-size: 1.55rem; }
-.orderProgress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; margin: 1.3rem 0; }
+.orderProgress { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; margin: 1.3rem 0; }
 .orderProgress span { padding: .55rem .7rem; border-radius: 6px; background: #eeece6; color: #68645d; font-size: .74rem; font-weight: 800; }
 .orderProgress .orderStepDone { background: #dff4e3; color: #176b2e; }
 .orderDetails { display: grid; grid-template-columns: 1fr 1.4fr .85fr; gap: 1rem; padding: 1.1rem 0; border-top: 1px solid #e5e0d8; }
@@ -274,6 +274,7 @@
   .variant, .imageRow { padding: .9rem 0; gap: .6rem; }
   .variant button, .imageRow button { min-height: 44px; border-radius: 7px; }
   .inlineForm input[type='file'] { font-size: .72rem; }
+  .orderProgress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .orderProgress span { display: grid; place-items: center; min-height: 42px; padding: .4rem .25rem; font-size: .7rem; line-height: 1.2; text-align: center; }
 }
 @media (max-width: 480px) {

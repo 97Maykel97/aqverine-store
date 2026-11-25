@@ -31,7 +31,7 @@ const productSchema = z.object({
 });
 const productsSchema = z.object({ items: z.array(productSchema), total: z.number(), page: z.number() });
 const orderSchema = z.object({
-  id: z.uuid(), number: z.number(), status: z.enum(["PENDING_PAYMENT", "PAID", "PROCESSING", "COMPLETED", "CANCELLED", "REFUNDED"]),
+  id: z.uuid(), number: z.number(), status: z.enum(["PENDING_PAYMENT", "PAID", "PROCESSING", "READY_FOR_PICKUP", "COMPLETED", "CANCELLED", "REFUNDED"]),
   totalMinor: z.number(), createdAt: z.string(), contactName: z.string(), contactEmail: z.string(), contactPhone: z.string(),
   items: z.array(z.object({ productName: z.string(), color: z.string(), size: z.string(), quantity: z.number() })),
   payments: z.array(z.object({ status: z.string() })),
@@ -61,8 +61,8 @@ const newProductSchema = z.object({
 type NewProductFields = z.infer<typeof newProductSchema>;
 
 const orderLabels: Record<AdminOrder["status"], string> = {
-  PENDING_PAYMENT: "Ожидает оплаты", PAID: "Оплачен", PROCESSING: "В работе",
-  COMPLETED: "Завершён", CANCELLED: "Отменён", REFUNDED: "Возврат",
+  PENDING_PAYMENT: "Ожидает оплаты", PAID: "Оплачен", PROCESSING: "Собираем заказ",
+  READY_FOR_PICKUP: "Готов к выдаче", COMPLETED: "Выдан", CANCELLED: "Отменён", REFUNDED: "Возврат",
 };
 const productStatusLabels: Record<AdminProduct["status"], string> = {
   DRAFT: "Черновик", PUBLISHED: "Опубликован", ARCHIVED: "Архив",
@@ -148,8 +148,8 @@ export function AdminDashboard() {
     { value: "DRAFT", label: "Черновики" }, { value: "ARCHIVED", label: "Архив" },
   ];
   const orderFilters = [
-    ["ALL", "Все заказы"], ["PAID", "Новые"], ["PROCESSING", "В работе"],
-    ["COMPLETED", "Завершены"], ["PENDING_PAYMENT", "Ожидают оплаты"],
+    ["ALL", "Все заказы"], ["PAID", "Оплачены"], ["PROCESSING", "Собираем"],
+    ["READY_FOR_PICKUP", "Готовы к выдаче"], ["COMPLETED", "Выданы"], ["PENDING_PAYMENT", "Ожидают оплаты"],
     ["CANCELLED", "Отменены"], ["REFUNDED", "Возвраты"],
   ] as const;
 
@@ -465,17 +465,18 @@ function ImageEditor({ image, action }: { image: AdminImage; action: ReturnType<
 
 function OrderCard({ order, action }: { order: AdminOrder; action: ReturnType<typeof useAdminAction> }) {
   const paymentLabels: Record<string, string> = { PENDING: "Ожидается", PAID: "Оплачен", FAILED: "Ошибка", CANCELLED: "Отменён", REFUNDED: "Возврат" };
-  const step = order.status === "PAID" ? 1 : order.status === "PROCESSING" ? 2 : order.status === "COMPLETED" ? 3 : 0;
+  const step = order.status === "PAID" ? 1 : order.status === "PROCESSING" ? 2 :
+    order.status === "READY_FOR_PICKUP" ? 3 : order.status === "COMPLETED" ? 4 : 0;
   return <article className={styles.orderCard}>
     <div className={styles.orderTop}><div><span className={styles.eyebrow}>ЗАКАЗ #{order.number} · {new Date(order.createdAt).toLocaleDateString("ru-RU")}</span><h3>{orderLabels[order.status]}</h3></div><strong>{formatPrice(order.totalMinor)}</strong></div>
     <div className={styles.orderProgress} aria-label="Этапы заказа">
-      {["Оплачен", "В работе", "Завершён"].map((label, index) => <span className={index < step ? styles.orderStepDone : ""} key={label}>{label}</span>)}
+      {["Оплачен", "Собираем заказ", "Готов к выдаче", "Выдан"].map((label, index) => <span className={index < step ? styles.orderStepDone : ""} key={label}>{label}</span>)}
     </div>
     <div className={styles.orderDetails}>
       <div><span className={styles.orderDetailLabel}>ПОКУПАТЕЛЬ</span><strong>{order.contactName}</strong><span>{order.contactEmail}</span><span>{order.contactPhone}</span></div>
       <div><span className={styles.orderDetailLabel}>СОСТАВ ЗАКАЗА</span><ul>{order.items.map((item, index) => <li key={`${item.productName}-${index}`}>{item.productName} · {item.color} / {item.size} × {item.quantity}</li>)}</ul></div>
       <div><span className={styles.orderDetailLabel}>ОПЛАТА</span><strong>{paymentLabels[order.payments[0]?.status ?? ""] ?? "Нет данных"}</strong><span>Статус подтверждает платёжный webhook</span></div>
     </div>
-    {order.status === "PAID" || order.status === "PROCESSING" ? <button className={styles.primaryButton} disabled={action.isPending} onClick={() => action.mutate({ path: `/api/admin/orders/${order.id}`, method: "PATCH", body: { status: order.status === "PAID" ? "PROCESSING" : "COMPLETED" } })} type="button">{order.status === "PAID" ? "Взять в работу ↗" : "Завершить заказ ↗"}</button> : null}
+    {order.status === "PAID" || order.status === "PROCESSING" || order.status === "READY_FOR_PICKUP" ? <button className={styles.primaryButton} disabled={action.isPending} onClick={() => action.mutate({ path: `/api/admin/orders/${order.id}`, method: "PATCH", body: { status: order.status === "PAID" ? "PROCESSING" : order.status === "PROCESSING" ? "READY_FOR_PICKUP" : "COMPLETED" } })} type="button">{order.status === "PAID" ? "Начать сборку ↗" : order.status === "PROCESSING" ? "Готов к выдаче ↗" : "Отметить выданным ↗"}</button> : null}
   </article>;
 }

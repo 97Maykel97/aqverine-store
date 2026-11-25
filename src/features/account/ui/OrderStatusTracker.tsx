@@ -8,8 +8,9 @@ type ActiveStatus = Exclude<OrderSummary["status"], "CANCELLED" | "REFUNDED">;
 const steps: { status: ActiveStatus; label: string }[] = [
   { status: "PENDING_PAYMENT", label: "Ожидает оплаты" },
   { status: "PAID", label: "Оплачен" },
-  { status: "PROCESSING", label: "Готовим заказ" },
-  { status: "COMPLETED", label: "Завершён" },
+  { status: "PROCESSING", label: "Собираем заказ" },
+  { status: "READY_FOR_PICKUP", label: "Готов к выдаче" },
+  { status: "COMPLETED", label: "Выдан" },
 ];
 
 export function OrderStatusTracker({ order }: { order: OrderSummary }) {
