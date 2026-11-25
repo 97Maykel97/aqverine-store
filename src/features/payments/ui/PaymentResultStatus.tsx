@@ -2,10 +2,11 @@
 
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 
 import { RetryPaymentButton } from "@/features/payments/ui/RetryPaymentButton";
+import { CART_REFRESH_EVENT } from "@/shared/constants/cart-events";
 
 import styles from "./PaymentResultPreview.module.scss";
 
@@ -41,6 +42,9 @@ function PaymentResultContent({ orderId }: { orderId: string }) {
   });
   const status = query.data;
   const paid = status && ["PAID", "PROCESSING", "READY_FOR_PICKUP", "COMPLETED"].includes(status.status) && status.paymentStatus === "PAID";
+  useEffect(() => {
+    if (paid) window.dispatchEvent(new Event(CART_REFRESH_EVENT));
+  }, [paid]);
   const cancelled = status?.status === "CANCELLED";
   const refunded = status?.status === "REFUNDED";
   const canRetry = status?.status === "CANCELLED" &&

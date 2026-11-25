@@ -16,6 +16,7 @@ import { CartDrawer } from "@/features/cart/ui/CartDrawer";
 import { fetchStorefrontProducts } from "@/features/catalog/api/catalog-client";
 import { mockProducts } from "@/features/catalog/model/mock-products";
 import { AUTH_SESSION_CHANGED_EVENT } from "@/shared/constants/auth-events";
+import { CART_REFRESH_EVENT } from "@/shared/constants/cart-events";
 import type { CatalogProduct } from "@/shared/types/catalog";
 
 const MERGE_KEY_STORAGE_KEY = "aqverine-cart-merge-key-v1";
@@ -71,6 +72,7 @@ function CartProviderContent({ children }: { children: ReactNode }) {
     queryFn: fetchServerCart,
     enabled: SERVER_CART_ENABLED,
     staleTime: 0,
+    refetchOnWindowFocus: true,
   });
   const catalogQuery = useQuery({
     queryKey: ["catalog", "storefront"],
@@ -111,6 +113,13 @@ function CartProviderContent({ children }: { children: ReactNode }) {
     };
     window.addEventListener(AUTH_SESSION_CHANGED_EVENT, onSessionChanged);
     return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, onSessionChanged);
+  }, [refetchCart]);
+
+  useEffect(() => {
+    if (!SERVER_CART_ENABLED) return;
+    const onPaymentConfirmed = () => { void refetchCart(); };
+    window.addEventListener(CART_REFRESH_EVENT, onPaymentConfirmed);
+    return () => window.removeEventListener(CART_REFRESH_EVENT, onPaymentConfirmed);
   }, [refetchCart]);
 
   useEffect(() => {
