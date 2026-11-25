@@ -47,14 +47,14 @@ function PaymentResultContent({ orderId }: { orderId: string }) {
     (status.paymentStatus === "CANCELLED" || status.paymentStatus === "FAILED");
   const title = paid ? "ОПЛАТА ПОДТВЕРЖДЕНА."
     : refunded ? "ВОЗВРАТ ОФОРМЛЕН."
-      : cancelled ? "ЗАКАЗ НЕ ОПЛАЧЕН."
+      : cancelled ? status?.paymentStatus === "PAID" ? "ЗАКАЗ ОТМЕНЁН." : "ЗАКАЗ НЕ ОПЛАЧЕН."
       : query.error?.message === "UNAUTHORIZED" ? "ВОЙДИ В АККАУНТ."
         : query.isError ? "СТАТУС НЕДОСТУПЕН."
           : "ПРОВЕРЯЕМ ОПЛАТУ.";
   const description = paid
     ? `Заказ ${status.number} оплачен. Подтверждение получено от платёжного провайдера.`
     : refunded ? `По заказу ${status.number} оформлен возврат.`
-      : cancelled ? `Заказ ${status.number} не ожидает оплаты. Можно повторить оплату, если товары ещё доступны.`
+      : cancelled ? status.paymentStatus === "PAID" ? `Заказ ${status.number} отменён. Возврат оплаты пока не подтверждён провайдером.` : `Заказ ${status.number} не ожидает оплаты. Можно повторить оплату, если товары ещё доступны.`
       : query.error?.message === "UNAUTHORIZED"
         ? "Статус заказа доступен только в аккаунте, с которого он был оформлен."
         : query.isError

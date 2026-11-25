@@ -32,6 +32,7 @@ const productSchema = z.object({
 const productsSchema = z.object({ items: z.array(productSchema), total: z.number(), page: z.number() });
 const orderSchema = z.object({
   id: z.uuid(), number: z.number(), status: z.enum(["PENDING_PAYMENT", "PAID", "PROCESSING", "READY_FOR_PICKUP", "COMPLETED", "CANCELLED", "REFUNDED"]),
+  cancelReason: z.string().nullable().optional(),
   totalMinor: z.number(), createdAt: z.string(), contactName: z.string(), contactEmail: z.string(), contactPhone: z.string(),
   items: z.array(z.object({ productName: z.string(), color: z.string(), size: z.string(), quantity: z.number() })),
   payments: z.array(z.object({ status: z.string() })),
@@ -61,7 +62,7 @@ const newProductSchema = z.object({
 type NewProductFields = z.infer<typeof newProductSchema>;
 
 const orderLabels: Record<AdminOrder["status"], string> = {
-  PENDING_PAYMENT: "Ожидает оплаты", PAID: "Оплачен", PROCESSING: "Собираем заказ",
+  PENDING_PAYMENT: "Ожидает оплаты", PAID: "В обработке", PROCESSING: "Собираем заказ",
   READY_FOR_PICKUP: "Готов к выдаче", COMPLETED: "Выдан", CANCELLED: "Отменён", REFUNDED: "Возврат",
 };
 const productStatusLabels: Record<AdminProduct["status"], string> = {
@@ -92,9 +93,12 @@ function useAdminAction(onMessage: (message: string) => void) {
     mutationFn: async ({ path, method, body }: { path: string; method: string; body?: unknown }) => adminFetch(path, method, body),
     onSuccess: async (_result, variables) => {
       onMessage(variables.method === "DELETE" && variables.path.startsWith("/api/admin/products/")
-        ? "Черновик удалён. Фотографии поставлены в очередь очистки." : "Изменения сохранены.");
+        ? "Черновик удалён. Фотографии поставлены в очередь очистки." :
+        variables.method === "DELETE" && variables.path.startsWith("/api/admin/orders/")
+          ? "Заказ отменён. Если оплата была реальной, оформите возврат у платёжного провайдера." : "Изменения сохранены.");
       await Promise.all([client.invalidateQueries({ queryKey: ["admin-products"] }), client.invalidateQueries({ queryKey: ["admin-orders"] })]);
       await client.invalidateQueries({ queryKey: ["admin-overview"] });
+      await client.invalidateQueries({ queryKey: ["admin-recent-orders"] });
     },
     onError: (error: Error) => onMessage(error.message),
   });
@@ -148,7 +152,7 @@ export function AdminDashboard() {
     { value: "DRAFT", label: "Черновики" }, { value: "ARCHIVED", label: "Архив" },
   ];
   const orderFilters = [
-    ["ALL", "Все заказы"], ["PAID", "Оплачены"], ["PROCESSING", "Собираем"],
+    ["ALL", "Все заказы"], ["PAID", "В обработке"], ["PROCESSING", "Собираем"],
     ["READY_FOR_PICKUP", "Готовы к выдаче"], ["COMPLETED", "Выданы"], ["PENDING_PAYMENT", "Ожидают оплаты"],
     ["CANCELLED", "Отменены"], ["REFUNDED", "Возвраты"],
   ] as const;
@@ -464,19 +468,34 @@ function ImageEditor({ image, action }: { image: AdminImage; action: ReturnType<
 }
 
 function OrderCard({ order, action }: { order: AdminOrder; action: ReturnType<typeof useAdminAction> }) {
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const accepted = order.status === "PROCESSING" || order.status === "READY_FOR_PICKUP";
   const paymentLabels: Record<string, string> = { PENDING: "Ожидается", PAID: "Оплачен", FAILED: "Ошибка", CANCELLED: "Отменён", REFUNDED: "Возврат" };
   const step = order.status === "PAID" ? 1 : order.status === "PROCESSING" ? 2 :
     order.status === "READY_FOR_PICKUP" ? 3 : order.status === "COMPLETED" ? 4 : 0;
   return <article className={styles.orderCard}>
     <div className={styles.orderTop}><div><span className={styles.eyebrow}>ЗАКАЗ #{order.number} · {new Date(order.createdAt).toLocaleDateString("ru-RU")}</span><h3>{orderLabels[order.status]}</h3></div><strong>{formatPrice(order.totalMinor)}</strong></div>
     <div className={styles.orderProgress} aria-label="Этапы заказа">
-      {["Оплачен", "Собираем заказ", "Готов к выдаче", "Выдан"].map((label, index) => <span className={index < step ? styles.orderStepDone : ""} key={label}>{label}</span>)}
+      {["В обработке", "Собираем заказ", "Готов к выдаче", "Выдан"].map((label, index) => <span className={index < step ? styles.orderStepDone : ""} key={label}>{label}</span>)}
     </div>
     <div className={styles.orderDetails}>
       <div><span className={styles.orderDetailLabel}>ПОКУПАТЕЛЬ</span><strong>{order.contactName}</strong><span>{order.contactEmail}</span><span>{order.contactPhone}</span></div>
       <div><span className={styles.orderDetailLabel}>СОСТАВ ЗАКАЗА</span><ul>{order.items.map((item, index) => <li key={`${item.productName}-${index}`}>{item.productName} · {item.color} / {item.size} × {item.quantity}</li>)}</ul></div>
       <div><span className={styles.orderDetailLabel}>ОПЛАТА</span><strong>{paymentLabels[order.payments[0]?.status ?? ""] ?? "Нет данных"}</strong><span>Статус подтверждает платёжный webhook</span></div>
     </div>
-    {order.status === "PAID" || order.status === "PROCESSING" || order.status === "READY_FOR_PICKUP" ? <button className={styles.primaryButton} disabled={action.isPending} onClick={() => action.mutate({ path: `/api/admin/orders/${order.id}`, method: "PATCH", body: { status: order.status === "PAID" ? "PROCESSING" : order.status === "PROCESSING" ? "READY_FOR_PICKUP" : "COMPLETED" } })} type="button">{order.status === "PAID" ? "Начать сборку ↗" : order.status === "PROCESSING" ? "Готов к выдаче ↗" : "Отметить выданным ↗"}</button> : null}
+    {order.status === "CANCELLED" && order.payments[0]?.status === "PAID" ? <p className={styles.refundNotice}>Оплата подтверждена. Возврат ещё не подтверждён провайдером.</p> : null}
+    {order.cancelReason ? <p className={styles.refundNotice}>Причина отмены: {order.cancelReason}</p> : null}
+    {order.status === "PAID" || accepted ? <div className={styles.orderActions}>
+      <button className={styles.primaryButton} disabled={action.isPending} onClick={() => action.mutate({ path: `/api/admin/orders/${order.id}`, method: "PATCH", body: { status: order.status === "PAID" ? "PROCESSING" : order.status === "PROCESSING" ? "READY_FOR_PICKUP" : "COMPLETED" } })} type="button">{order.status === "PAID" ? "Начать сборку · принять заказ ↗" : order.status === "PROCESSING" ? "Готов к выдаче ↗" : "Отметить выданным ↗"}</button>
+      <button className={styles.cancelButton} onClick={() => setCancelOpen((value) => !value)} type="button">{cancelOpen ? "Закрыть отмену" : "Отменить заказ"}</button>
+    </div> : null}
+    {cancelOpen && (order.status === "PAID" || accepted) ? <div className={styles.cancelPanel}>
+      <strong>Отмена заказа №{order.number}</strong>
+      <p>{accepted ? "Заказ уже принят. Укажите причину для покупателя." : "Заказ ещё не принят. Причину можно не указывать."} Возврат оплаты оформляется отдельно и будет отмечен только после подтверждения провайдера.</p>
+      <label htmlFor={`cancel-reason-${order.id}`}>Причина отмены {accepted ? "(обязательно, от 10 символов)" : "(необязательно, от 10 символов)"}</label>
+      <textarea id={`cancel-reason-${order.id}`} maxLength={500} onChange={(event) => setCancelReason(event.target.value)} rows={3} value={cancelReason} />
+      <button disabled={action.isPending || (cancelReason.trim().length > 0 && cancelReason.trim().length < 10) || (accepted && cancelReason.trim().length < 10)} onClick={() => action.mutate({ path: `/api/admin/orders/${order.id}`, method: "DELETE", body: { reason: cancelReason.trim() || undefined } })} type="button">{action.isPending ? "Отменяем…" : "Подтвердить отмену"}</button>
+    </div> : null}
   </article>;
 }

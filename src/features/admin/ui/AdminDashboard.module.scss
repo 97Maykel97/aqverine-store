@@ -203,6 +203,16 @@
 .orderDetails ul { margin: 0; padding-left: 1.1rem; }
 .orderDetails li { margin: 0 0 .3rem; }
 .orderCard > .primaryButton { margin-top: .5rem; }
+.orderActions { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: .7rem; }
+.cancelButton { min-height: 44px; padding: .7rem 1rem; border: 1px solid #cfc9c1; border-radius: 8px; background: #fff; color: #583c38; font: inherit; font-size: .85rem; font-weight: 800; cursor: pointer; }
+.cancelPanel { display: grid; gap: .65rem; margin-top: 1rem; padding: 1rem; border: 1px solid #e6c6bd; border-radius: 10px; background: #fff9f6; }
+.cancelPanel p, .refundNotice { margin: 0; color: #684d47; font-size: .85rem; line-height: 1.5; }
+.cancelPanel label { font-size: .8rem; font-weight: 800; }
+.cancelPanel textarea { width: 100%; min-height: 80px; padding: .7rem; border: 1px solid #cfc9c1; border-radius: 7px; background: #fff; color: #171717; font: inherit; resize: vertical; }
+.cancelPanel button { justify-self: start; min-height: 44px; padding: .7rem 1rem; border: 0; border-radius: 7px; background: #171717; color: #fff; font: inherit; font-size: .83rem; font-weight: 800; cursor: pointer; }
+.cancelPanel button:disabled { opacity: .55; cursor: not-allowed; }
+.refundNotice { margin-top: .75rem; }
+.cancelButton:focus-visible, .cancelPanel button:focus-visible, .cancelPanel textarea:focus-visible { outline: 2px solid #294bc9; outline-offset: 2px; }
 @media (max-width: 1200px) {
   .productListHeader { display: none; }
   .productSummary { grid-template-columns: 70px minmax(160px, 2fr) 1fr 1fr auto; }

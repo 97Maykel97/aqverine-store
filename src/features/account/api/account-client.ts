@@ -57,3 +57,11 @@ export async function fetchAccountOrder(orderId: string) {
   });
   return accountOrderDetailSchema.parse(await readJson(response));
 }
+
+export async function cancelAccountOrder(orderId: string) {
+  const response = await fetch(`/api/account/orders/${encodeURIComponent(orderId)}`, {
+    method: "DELETE", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}",
+  });
+  if (response.status === 409) throw new Error("ORDER_CHANGED");
+  await readJson(response);
+}

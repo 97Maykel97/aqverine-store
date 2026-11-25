@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
-import { fetchAccountOrder, fetchAccountOrders, fetchAccountProfile, saveAccountProfile } from "@/features/account/api/account-client";
+import { cancelAccountOrder, fetchAccountOrder, fetchAccountOrders, fetchAccountProfile, saveAccountProfile } from "@/features/account/api/account-client";
 import type { AccountOrders, AccountProfile } from "@/features/account/model/account-contracts";
 import { profileFormSchema, type ProfileFormFields } from "@/features/account/model/profile-form";
 import { AccountEmailChangeForm } from "@/features/account/ui/AccountEmailChangeForm";
@@ -20,7 +20,7 @@ import styles from "./AccountDashboard.module.scss";
 
 const orderLabels: Record<AccountOrders["items"][number]["status"], string> = {
   PENDING_PAYMENT: "Ожидает оплаты",
-  PAID: "Оплачен",
+  PAID: "В обработке",
   PROCESSING: "Собираем заказ",
   READY_FOR_PICKUP: "Готов к выдаче",
   COMPLETED: "Выдан",
@@ -54,6 +54,8 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<"saved" | "error" | null>(null);
   const [ordersRefreshed, setOrdersRefreshed] = useState(false);
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [cancelFeedback, setCancelFeedback] = useState("");
 
   const profileQuery = useQuery({
     queryKey: ["account", "profile"],
@@ -96,6 +98,16 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
       setFeedback("saved");
     },
     onError: () => setFeedback("error"),
+  });
+  const cancelMutation = useMutation({
+    mutationFn: cancelAccountOrder,
+    onSuccess: async () => {
+      setConfirmCancelId(null);
+      setCancelFeedback("Заказ отменён. Возврат оплаты пока не подтверждён; при необходимости свяжитесь с магазином.");
+      await queryClient.invalidateQueries({ queryKey: ["account", "orders"] });
+      await queryClient.invalidateQueries({ queryKey: ["account", "order"] });
+    },
+    onError: (error: Error) => setCancelFeedback(error.message === "ORDER_CHANGED" ? "Статус заказа изменился. Обновите список." : "Не удалось отменить заказ. Попробуйте позже."),
   });
 
   const submit = async (values: ProfileFormFields) => {
@@ -168,6 +180,7 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
             </button>
           </div>
           {ordersRefreshed ? <p className={styles.refreshFeedback} role="status">Статусы проверены.</p> : null}
+          {cancelFeedback ? <p className={styles.refreshFeedback} role="status">{cancelFeedback}</p> : null}
           {ordersQuery.isPending ? <p className={styles.notice} role="status">Загружаем заказы…</p> : null}
           {ordersQuery.isError ? (
             <div className={styles.notice} role="alert">{sessionExpired(ordersQuery.error) ? "Сессия завершилась." : "Не удалось загрузить заказы."} {sessionExpired(ordersQuery.error) ? <Link href="/login">Войти снова</Link> : <button onClick={() => void ordersQuery.refetch()} type="button">Повторить</button>}</div>
@@ -191,6 +204,13 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
                     </div>
                     <div className={styles.orderMeta}><span>{orderLabels[order.status]}</span><span>Оплата: {order.paymentStatus ? paymentLabels[order.paymentStatus] : "не создана"}</span><span>{order.items.length} {pluralizeRu(order.items.length, { one: "позиция", few: "позиции", many: "позиций" })}</span></div>
                     <OrderStatusTracker order={order} />
+                    {order.status === "PAID" ? <div className={styles.cancelArea}>
+                      {confirmCancelId === order.id ? <div className={styles.cancelConfirm}>
+                        <p>Отменить заказ №{order.number}? После отмены деньги не считаются возвращёнными, пока это не подтвердит платёжный провайдер.</p>
+                        <div><button disabled={cancelMutation.isPending} onClick={() => cancelMutation.mutate(order.id)} type="button">{cancelMutation.isPending ? "Отменяем…" : "Да, отменить заказ"}</button><button disabled={cancelMutation.isPending} onClick={() => setConfirmCancelId(null)} type="button">Оставить заказ</button></div>
+                      </div> : <button className={styles.cancelTrigger} onClick={() => { setCancelFeedback(""); setConfirmCancelId(order.id); }} type="button">Отменить до принятия заказа</button>}
+                    </div> : null}
+                    {order.cancelReason ? <p className={styles.cancelReason}>Причина отмены: {order.cancelReason}</p> : null}
                     {order.status === "CANCELLED" && (order.paymentStatus === "FAILED" || order.paymentStatus === "CANCELLED")
                       ? <RetryPaymentButton orderId={order.id} /> : null}
                     <button aria-expanded={selectedOrderId === order.id} className={styles.detailButton} disabled={showingPreviousPage} onClick={() => setSelectedOrderId(selectedOrderId === order.id ? null : order.id)} type="button">
