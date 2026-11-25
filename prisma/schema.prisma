@@ -206,6 +206,9 @@ model Order {
   contactPhone  String      @map("contact_phone")
   contactEmail  String      @map("contact_email")
   comment       String?
+  cancelledAt   DateTime?   @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy   String?     @map("cancelled_by") @db.VarChar(20)
+  cancelReason  String?     @map("cancel_reason") @db.VarChar(500)
   consentAt     DateTime    @map("consent_at") @db.Timestamptz(6)
   paidAt        DateTime?   @map("paid_at") @db.Timestamptz(6)
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)

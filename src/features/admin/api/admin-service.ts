@@ -183,7 +183,7 @@ export async function listAdminOrders(page: number, limit: number, filters: Admi
       where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * limit, take: limit,
       select: {
-        id: true, number: true, status: true, totalMinor: true, currency: true, createdAt: true,
+        id: true, number: true, status: true, totalMinor: true, currency: true, createdAt: true, cancelReason: true,
         contactName: true, contactEmail: true, contactPhone: true,
         items: { select: { productName: true, color: true, size: true, quantity: true } },
         payments: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true } },
