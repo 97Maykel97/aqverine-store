@@ -1,4 +1,11 @@
-import { publicProductListSchema, toCatalogProduct } from "@/features/catalog/model/public-product";
+import { publicProductListSchema, publicProductSchema, toCatalogProduct } from "@/features/catalog/model/public-product";
+
+export async function fetchProductStock(slug: string): Promise<Record<string, number>> {
+  const response = await fetch(`/api/products/${encodeURIComponent(slug)}`, { cache: "no-store" });
+  if (!response.ok) throw new Error("PRODUCT_STOCK_UNAVAILABLE");
+  const product = publicProductSchema.parse(await response.json() as unknown);
+  return Object.fromEntries(product.variants.map(({ sku, stock }) => [sku, stock]));
+}
 
 export async function fetchStorefrontProducts() {
   async function fetchPage(page: number) {

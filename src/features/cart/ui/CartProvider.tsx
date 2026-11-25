@@ -3,7 +3,7 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { fetchServerCart, mergeStoredCart, resolveServerVariantId, updateServerCartItem } from "@/features/cart/api/cart-client";
+import { CartStockError, fetchServerCart, mergeStoredCart, resolveServerVariantId, updateServerCartItem } from "@/features/cart/api/cart-client";
 import type { ServerCart } from "@/features/cart/model/cart-contracts";
 import {
   findCartVariant,
@@ -36,7 +36,7 @@ interface CartContextValue {
   isOpen: boolean;
   openCart: () => void;
   closeCart: () => void;
-  addItem: (variantId: string, quantity?: number, product?: CatalogProduct) => Promise<boolean>;
+  addItem: (variantId: string, quantity?: number, product?: CatalogProduct) => Promise<{ added: true } | { added: false; availableStock: number | null }>;
   setQuantity: (variantId: string, quantity: number) => Promise<void>;
 }
 
@@ -160,27 +160,34 @@ function CartProviderContent({ children }: { children: ReactNode }) {
     const availableProducts = product
       ? [product, ...catalogProducts.filter((known) => known.slug !== product.slug)] : catalogProducts;
     const match = findCartVariant(sku, availableProducts);
-    if (!match || quantity < 1) return false;
+    if (!match || quantity < 1) return { added: false as const, availableStock: null };
     if (product) setSeenProducts((current) => current.some((known) => known.slug === product.slug) ? current : [...current, product]);
     setError("");
     if (serverCart) {
       try {
         const current = serverCart.items.find((item) => item.sku === sku);
+        if (current && current.quantity + quantity > current.availableStock) {
+          return { added: false as const, availableStock: current.availableStock };
+        }
         const variantId = current?.variantId ?? await resolveServerVariantId(match.product.slug, sku);
         const next = await updateServerCartItem(variantId, (current?.quantity ?? 0) + quantity);
         queryClient.setQueryData(CART_QUERY_KEY, next);
         setIsOpen(true);
-        return true;
-      } catch {
-        setError("Не удалось добавить товар. Проверьте актуальный остаток.");
-        return false;
+        return { added: true as const };
+      } catch (cause) {
+        if (cause instanceof CartStockError) {
+          void refetchCart();
+          return { added: false as const, availableStock: cause.availableStock };
+        }
+        setError("Не удалось добавить товар. Обновите страницу и попробуйте снова.");
+        return { added: false as const, availableStock: null };
       }
     }
     const current = guestLines.find((line) => line.variantId === sku)?.quantity ?? 0;
-    if (current + quantity > match.variant.stock) return false;
+    if (current + quantity > match.variant.stock) return { added: false as const, availableStock: match.variant.stock };
     setGuestLines((previous) => setGuestCartQuantity(previous, sku, current + quantity, availableProducts));
     setIsOpen(true);
-    return true;
+    return { added: true as const };
   };
 
   const setQuantity = async (sku: string, quantity: number) => {

@@ -1,14 +1,16 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { useCart } from "@/features/cart/ui/CartProvider";
+import { fetchProductStock } from "@/features/catalog/api/catalog-client";
 import { formatPrice, getProductImage } from "@/features/catalog/model/mock-products";
 import { productColorValues } from "@/features/catalog/model/product-colors";
 import { getProductFitProfile } from "@/features/catalog/model/product-fit";
-import type { CatalogProduct } from "@/shared/types/catalog";
+import type { CatalogProduct, CatalogVariant } from "@/shared/types/catalog";
 
 import { ProductFitGuide } from "./ProductFitGuide";
 import styles from "./ProductPurchasePanel.module.scss";
@@ -24,19 +26,36 @@ export function ProductPurchasePanel({ product }: ProductPurchasePanelProps) {
 }
 
 function ProductExperience({ product, initialColor }: ProductPurchasePanelProps & { initialColor: string | null }) {
-  const { addItem, openCart } = useCart();
+  const { addItem, openCart, lines, serverCart } = useCart();
   const zoomDialogRef = useRef<HTMLDialogElement>(null);
   const fitDialogRef = useRef<HTMLDialogElement>(null);
   const [color, setColor] = useState(initialColor);
   const [size, setSize] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [message, setMessage] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [stockOverride, setStockOverride] = useState<{ sku: string; stock: number } | null>(null);
+  const stockQuery = useQuery({
+    queryKey: ["catalog", "stock", product.slug],
+    queryFn: () => fetchProductStock(product.slug),
+    retry: false,
+    refetchOnWindowFocus: true,
+  });
   const previewColor = color ?? product.colors[0];
   const image = getProductImage(product, previewColor);
   const hasFitGuide = Boolean(getProductFitProfile(product.slug));
   const sizes = [...new Set(product.variants.filter((variant) => variant.color === previewColor).map((variant) => variant.size))];
   const selectedVariant = product.variants.find((variant) => variant.color === color && variant.size === size);
-  const colorSoldOut = color ? product.variants.filter((variant) => variant.color === color).every((variant) => variant.stock === 0) : false;
+  const stockForVariant = (variant: CatalogVariant) => {
+    const liveStock = stockQuery.data?.[variant.id];
+    const cartStock = serverCart?.items.find((item) => item.sku === variant.id)?.availableStock;
+    const knownStock = Math.min(variant.stock, liveStock ?? Number.POSITIVE_INFINITY, cartStock ?? Number.POSITIVE_INFINITY);
+    return stockOverride?.sku === variant.id ? Math.min(knownStock, stockOverride.stock) : knownStock;
+  };
+  const inCart = selectedVariant ? lines.find((line) => line.variantId === selectedVariant.id)?.quantity ?? 0 : 0;
+  const availableToAdd = selectedVariant ? Math.max(0, Math.min(99 - inCart, stockForVariant(selectedVariant) - inCart)) : 0;
+  const selectedQuantity = selectedVariant ? Math.max(1, Math.min(quantity, availableToAdd)) : quantity;
+  const colorSoldOut = color ? product.variants.filter((variant) => variant.color === color).every((variant) => stockForVariant(variant) === 0) : false;
 
   const selectColor = (nextColor: string) => {
     setColor(nextColor);
@@ -46,12 +65,23 @@ function ProductExperience({ product, initialColor }: ProductPurchasePanelProps 
   };
 
   const handleAdd = async () => {
-    if (!selectedVariant) return;
-    if (await addItem(selectedVariant.id, quantity, product)) {
-      setMessage(`${product.name}, ${color} / ${size} — добавлено в корзину`);
-      openCart();
-    } else {
-      setMessage("Недостаточно товара в наличии. Уменьшите количество в корзине.");
+    if (!selectedVariant || availableToAdd < 1 || adding) return;
+    setAdding(true);
+    try {
+      const result = await addItem(selectedVariant.id, selectedQuantity, product);
+      if (result.added) {
+        setQuantity(1);
+        setMessage(`${product.name}, ${color} / ${size} — добавлено в корзину`);
+        openCart();
+      } else if (result.availableStock !== null) {
+        setStockOverride({ sku: selectedVariant.id, stock: result.availableStock });
+        const remaining = Math.max(0, result.availableStock - inCart);
+        setMessage(remaining > 0 ? `Остаток изменился. Сейчас можно добавить ещё ${remaining} шт.` : "Доступный остаток уже в корзине.");
+      } else {
+        setMessage("Не удалось добавить товар. Обновите страницу и попробуйте снова.");
+      }
+    } finally {
+      setAdding(false);
     }
   };
 
@@ -121,13 +151,13 @@ function ProductExperience({ product, initialColor }: ProductPurchasePanelProps 
               return (
                 <button
                   aria-pressed={size === item}
-                  aria-label={variant?.stock === 0 ? `${item}, нет в наличии` : item}
-                  className={variant?.stock === 0 ? styles.soldOutSize : undefined}
-                  disabled={!color || !variant || variant.stock === 0}
+                  aria-label={variant && stockForVariant(variant) === 0 ? `${item}, нет в наличии` : item}
+                  className={variant && stockForVariant(variant) === 0 ? styles.soldOutSize : undefined}
+                  disabled={!color || !variant || stockForVariant(variant) === 0}
                   key={item}
                   onClick={() => { setSize(item); setQuantity(1); setMessage(""); }}
                   type="button"
-                >{item}{variant?.stock === 0 ? <small>Нет в наличии</small> : null}</button>
+                >{item}{variant && stockForVariant(variant) === 0 ? <small>Нет в наличии</small> : null}</button>
               );
             })}
           </div>
@@ -135,16 +165,16 @@ function ProductExperience({ product, initialColor }: ProductPurchasePanelProps 
         </div>
 
         <div className={styles.purchase}>
-          <div className={styles.quantity} aria-label={`Количество: ${quantity}`}>
-            <button aria-label="Уменьшить количество" disabled={quantity <= 1} onClick={() => setQuantity(quantity - 1)} type="button">−</button>
-            <span>{quantity}</span>
-            <button aria-label="Увеличить количество" disabled={!selectedVariant || quantity >= selectedVariant.stock} onClick={() => setQuantity(quantity + 1)} type="button">+</button>
+          <div className={styles.quantity} aria-label={`Количество: ${selectedQuantity}`}>
+            <button aria-label="Уменьшить количество" disabled={selectedQuantity <= 1} onClick={() => setQuantity(selectedQuantity - 1)} type="button">−</button>
+            <span>{selectedQuantity}</span>
+            <button aria-label="Увеличить количество" disabled={!selectedVariant || stockQuery.isPending || adding || selectedQuantity >= availableToAdd} onClick={() => setQuantity(selectedQuantity + 1)} type="button">+</button>
           </div>
-          <button className={styles.addButton} disabled={!selectedVariant} onClick={() => { void handleAdd(); }} type="button">
-            <span>{selectedVariant ? "Добавить в корзину" : color ? "Выберите размер" : "Выберите цвет"}</span><span aria-hidden="true">↗</span>
+          <button className={styles.addButton} disabled={!selectedVariant || stockQuery.isPending || availableToAdd === 0 || adding} onClick={() => { void handleAdd(); }} type="button">
+            <span>{adding ? "Добавляем…" : selectedVariant && availableToAdd === 0 ? "Больше не доступно" : selectedVariant ? "Добавить в корзину" : color ? "Выберите размер" : "Выберите цвет"}</span><span aria-hidden="true">↗</span>
           </button>
         </div>
-        <p className={styles.feedback} role="status">{message || (!color ? "Выберите цвет, затем размер, чтобы добавить товар." : colorSoldOut ? "Нет в наличии в этом цвете. Выберите другой цвет." : selectedVariant ? `В наличии: ${selectedVariant.stock} шт.` : "Выберите размер, чтобы добавить товар")}</p>
+        <p className={styles.feedback} role="status">{message || (!color ? "Выберите цвет, затем размер, чтобы добавить товар." : colorSoldOut ? "Нет в наличии в этом цвете. Выберите другой цвет." : selectedVariant ? stockQuery.isPending ? "Уточняем остаток…" : inCart > 0 ? availableToAdd > 0 ? `В корзине ${inCart} шт. Можно добавить ещё ${availableToAdd} шт.` : `В корзине ${inCart} шт. Доступный остаток уже выбран.` : `В наличии: ${stockForVariant(selectedVariant)} шт.` : "Выберите размер, чтобы добавить товар")}</p>
         <div className={styles.extra}>
           <div><span>СОСТАВ</span><strong>{product.composition}</strong></div>
           <div><span>УХОД</span><strong>{product.careInstructions || "Рекомендации по уходу уточняются."}</strong></div>

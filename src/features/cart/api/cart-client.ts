@@ -1,4 +1,14 @@
+import { z } from "zod";
+
 import { catalogVariantLookupSchema, parseMergeResponse, serverCartSchema, type ServerCart } from "@/features/cart/model/cart-contracts";
+
+const stockErrorSchema = z.object({ availableStock: z.number().int().nonnegative().optional() });
+
+export class CartStockError extends Error {
+  constructor(readonly availableStock: number | null) {
+    super("INSUFFICIENT_STOCK");
+  }
+}
 
 async function readJson(response: Response): Promise<unknown> {
   try {
@@ -33,6 +43,10 @@ export async function updateServerCartItem(variantId: string, quantity: number):
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ variantId, quantity }),
   });
+  if (response.status === 409) {
+    const parsed = stockErrorSchema.safeParse(await readJson(response));
+    throw new CartStockError(parsed.success ? parsed.data.availableStock ?? null : null);
+  }
   if (!response.ok) throw new Error("CART_UPDATE_FAILED");
   return serverCartSchema.parse(await readJson(response));
 }
