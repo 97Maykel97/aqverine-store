@@ -208,7 +208,7 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
                       {confirmCancelId === order.id ? <div className={styles.cancelConfirm}>
                         <p>Отменить заказ №{order.number}? После отмены деньги не считаются возвращёнными, пока это не подтвердит платёжный провайдер.</p>
                         <div><button disabled={cancelMutation.isPending} onClick={() => cancelMutation.mutate(order.id)} type="button">{cancelMutation.isPending ? "Отменяем…" : "Да, отменить заказ"}</button><button disabled={cancelMutation.isPending} onClick={() => setConfirmCancelId(null)} type="button">Оставить заказ</button></div>
-                      </div> : <button className={styles.cancelTrigger} onClick={() => { setCancelFeedback(""); setConfirmCancelId(order.id); }} type="button">Отменить до принятия заказа</button>}
+                      </div> : <button className={styles.cancelTrigger} onClick={() => { setCancelFeedback(""); setConfirmCancelId(order.id); }} type="button">Отменить заказ</button>}
                     </div> : null}
                     {order.cancelReason ? <p className={styles.cancelReason}>Причина отмены: {order.cancelReason}</p> : null}
                     {order.status === "CANCELLED" && (order.paymentStatus === "FAILED" || order.paymentStatus === "CANCELLED")
