@@ -55,6 +55,7 @@ function ProductExperience({ product, initialColor }: ProductPurchasePanelProps 
   const inCart = selectedVariant ? lines.find((line) => line.variantId === selectedVariant.id)?.quantity ?? 0 : 0;
   const availableToAdd = selectedVariant ? Math.max(0, Math.min(99 - inCart, stockForVariant(selectedVariant) - inCart)) : 0;
   const selectedQuantity = selectedVariant ? Math.max(1, Math.min(quantity, availableToAdd)) : quantity;
+  const allInCart = Boolean(selectedVariant && availableToAdd === 0 && inCart > 0);
   const colorSoldOut = color ? product.variants.filter((variant) => variant.color === color).every((variant) => stockForVariant(variant) === 0) : false;
 
   const selectColor = (nextColor: string) => {
@@ -165,16 +166,16 @@ function ProductExperience({ product, initialColor }: ProductPurchasePanelProps 
         </div>
 
         <div className={styles.purchase}>
-          <div className={styles.quantity} aria-label={`Количество: ${selectedQuantity}`}>
+          {selectedVariant && availableToAdd === 0 ? <span className={styles.quantityNotice}>{allInCart ? "В корзине" : "Нет в наличии"}</span> : <div className={styles.quantity} aria-label={`Количество: ${selectedQuantity}`}>
             <button aria-label="Уменьшить количество" disabled={selectedQuantity <= 1} onClick={() => setQuantity(selectedQuantity - 1)} type="button">−</button>
             <span>{selectedQuantity}</span>
             <button aria-label="Увеличить количество" disabled={!selectedVariant || stockQuery.isPending || adding || selectedQuantity >= availableToAdd} onClick={() => setQuantity(selectedQuantity + 1)} type="button">+</button>
-          </div>
-          <button className={styles.addButton} disabled={!selectedVariant || stockQuery.isPending || availableToAdd === 0 || adding} onClick={() => { void handleAdd(); }} type="button">
-            <span>{adding ? "Добавляем…" : selectedVariant && availableToAdd === 0 ? "Больше не доступно" : selectedVariant ? "Добавить в корзину" : color ? "Выберите размер" : "Выберите цвет"}</span><span aria-hidden="true">↗</span>
+          </div>}
+          <button className={styles.addButton} disabled={!selectedVariant || stockQuery.isPending || (availableToAdd === 0 && !allInCart) || adding} onClick={() => { if (allInCart) openCart(); else void handleAdd(); }} type="button">
+            <span>{adding ? "Добавляем…" : allInCart ? "Открыть корзину" : selectedVariant && availableToAdd === 0 ? "Нет в наличии" : selectedVariant ? "Добавить в корзину" : color ? "Выберите размер" : "Выберите цвет"}</span><span aria-hidden="true">↗</span>
           </button>
         </div>
-        <p className={styles.feedback} role="status">{message || (!color ? "Выберите цвет, затем размер, чтобы добавить товар." : colorSoldOut ? "Нет в наличии в этом цвете. Выберите другой цвет." : selectedVariant ? stockQuery.isPending ? "Уточняем остаток…" : inCart > 0 ? availableToAdd > 0 ? `В корзине ${inCart} шт. Можно добавить ещё ${availableToAdd} шт.` : `В корзине ${inCart} шт. Доступный остаток уже выбран.` : `В наличии: ${stockForVariant(selectedVariant)} шт.` : "Выберите размер, чтобы добавить товар")}</p>
+        <p className={styles.feedback} role="status">{message || (!color ? "Выберите цвет, затем размер, чтобы добавить товар." : colorSoldOut ? "Нет в наличии в этом цвете. Выберите другой цвет." : selectedVariant ? stockQuery.isPending ? "Уточняем остаток…" : inCart > 0 ? availableToAdd > 0 ? `Размер ${size}: ${inCart} шт. уже в корзине. Можно добавить ещё ${availableToAdd} шт.` : `Размер ${size}: все ${inCart} шт. уже в корзине.` : `В наличии: ${stockForVariant(selectedVariant)} шт.` : "Выберите размер, чтобы добавить товар")}</p>
         <div className={styles.extra}>
           <div><span>СОСТАВ</span><strong>{product.composition}</strong></div>
           <div><span>УХОД</span><strong>{product.careInstructions || "Рекомендации по уходу уточняются."}</strong></div>

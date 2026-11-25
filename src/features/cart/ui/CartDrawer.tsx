@@ -57,6 +57,21 @@ export function CartDrawer() {
       imageAlt: getProductImage(match.product, match.variant.color).alt,
     }] : [];
   });
+  const groups = Array.from(resolvedLines.reduce((byProduct, line) => {
+    const key = `${line.slug}:${line.color}`;
+    const group = byProduct.get(key);
+    if (group) group.variants.push(line);
+    else byProduct.set(key, { key, name: line.name, slug: line.slug, color: line.color, image: line.image, imageAlt: line.imageAlt, variants: [line] });
+    return byProduct;
+  }, new Map<string, {
+    key: string;
+    name: string;
+    slug: string;
+    color: string;
+    image: string | null;
+    imageAlt: string;
+    variants: typeof resolvedLines;
+  }>()).values());
   const total = serverCart?.totalMinor ?? resolvedLines.reduce((sum, line) => sum + line.unitPriceMinor * line.quantity, 0);
   const recommendations = catalogProducts.filter(
     (product) => !resolvedLines.some((line) => line.slug === product.slug),
@@ -77,7 +92,7 @@ export function CartDrawer() {
         <div className={styles.heading}>
           <div>
             <span>ВАШ ВЫБОР</span>
-            <h2>Корзина <small>({resolvedLines.length})</small></h2>
+            <h2>Корзина <small>({lines.reduce((sum, line) => sum + line.quantity, 0)} шт.)</small></h2>
           </div>
           <button aria-label="Закрыть корзину" className={styles.close} onClick={closeCart} type="button">
             ×
@@ -96,22 +111,31 @@ export function CartDrawer() {
         ) : (
           <>
             <div className={styles.items}>
-              {resolvedLines.map(({ variantId, quantity, name, slug, color, size, stock, unitPriceMinor, image, imageAlt }) => (
-                <article className={styles.item} key={variantId}>
+              {groups.map(({ key, name, slug, color, image, imageAlt, variants }) => (
+                <article className={styles.item} key={key}>
                   <div className={styles.photo}>
                     {image ? <Image alt={imageAlt} fill sizes="96px" src={image} /> : <span aria-hidden="true">AQVERINE</span>}
                   </div>
                   <div className={styles.itemDetails}>
                     <Link href={`/products/${slug}?color=${encodeURIComponent(color)}`} onClick={closeCart}>{name}</Link>
-                    <span>{color} / {size}</span>
-                    <strong>{formatPrice(unitPriceMinor * quantity)}</strong>
-                    <div className={styles.quantity} aria-label={`Количество: ${quantity}`}>
-                      <button aria-label={`Уменьшить количество ${name}`} onClick={() => { void setQuantity(variantId, quantity - 1); }} type="button">−</button>
-                      <span>{quantity}</span>
-                      <button aria-label={`Увеличить количество ${name}`} disabled={quantity >= stock} onClick={() => { void setQuantity(variantId, quantity + 1); }} type="button">+</button>
-                    </div>
+                    <span>{variants.length === 1 ? `${color} / ${variants[0].size}` : color}</span>
+                    {variants.map(({ variantId, quantity, size, stock, unitPriceMinor }) => {
+                      const label = variants.length > 1 ? `${name}, размер ${size}` : name;
+                      return (
+                        <div className={styles.variant} key={variantId}>
+                          <div className={styles.variantHeading}><span>Размер {size}</span><strong>{formatPrice(unitPriceMinor * quantity)}</strong></div>
+                          <div className={styles.variantControls}>
+                            <div className={styles.quantity} aria-label={variants.length === 1 ? `Количество: ${quantity}` : `Размер ${size}, количество: ${quantity}`}>
+                              <button aria-label={`Уменьшить количество ${label}`} onClick={() => { void setQuantity(variantId, quantity - 1); }} type="button">−</button>
+                              <span>{quantity}</span>
+                              <button aria-label={`Увеличить количество ${label}`} disabled={quantity >= stock} onClick={() => { void setQuantity(variantId, quantity + 1); }} type="button">+</button>
+                            </div>
+                            <button aria-label={`Удалить ${label}`} className={styles.remove} onClick={() => { void setQuantity(variantId, 0); }} type="button">Удалить</button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <button aria-label={`Удалить ${name}`} className={styles.remove} onClick={() => { void setQuantity(variantId, 0); }} type="button">×</button>
                 </article>
               ))}
             </div>
