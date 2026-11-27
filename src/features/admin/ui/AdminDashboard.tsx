@@ -470,6 +470,7 @@ function ImageEditor({ image, action }: { image: AdminImage; action: ReturnType<
 function OrderCard({ order, action }: { order: AdminOrder; action: ReturnType<typeof useAdminAction> }) {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState("");
   const accepted = order.status === "PROCESSING" || order.status === "READY_FOR_PICKUP";
   const paymentLabels: Record<string, string> = { PENDING: "Ожидается", PAID: "Оплачен", FAILED: "Ошибка", CANCELLED: "Отменён", REFUNDED: "Возврат" };
   const step = order.status === "PAID" ? 1 : order.status === "PROCESSING" ? 2 :
@@ -487,15 +488,19 @@ function OrderCard({ order, action }: { order: AdminOrder; action: ReturnType<ty
     {order.status === "CANCELLED" && order.payments[0]?.status === "PAID" ? <p className={styles.refundNotice}>Оплата подтверждена. Возврат ещё не подтверждён провайдером.</p> : null}
     {order.cancelReason ? <p className={styles.refundNotice}>Причина отмены: {order.cancelReason}</p> : null}
     {order.status === "PAID" || accepted ? <div className={styles.orderActions}>
-      <button className={styles.primaryButton} disabled={action.isPending} onClick={() => action.mutate({ path: `/api/admin/orders/${order.id}`, method: "PATCH", body: { status: order.status === "PAID" ? "PROCESSING" : order.status === "PROCESSING" ? "READY_FOR_PICKUP" : "COMPLETED" } })} type="button">{order.status === "PAID" ? "Начать сборку · принять заказ ↗" : order.status === "PROCESSING" ? "Готов к выдаче ↗" : "Отметить выданным ↗"}</button>
-      <button className={styles.cancelButton} onClick={() => setCancelOpen((value) => !value)} type="button">{cancelOpen ? "Закрыть отмену" : "Отменить заказ"}</button>
+      {!cancelOpen ? <button className={styles.primaryButton} disabled={action.isPending} onClick={() => action.mutate({ path: `/api/admin/orders/${order.id}`, method: "PATCH", body: { status: order.status === "PAID" ? "PROCESSING" : order.status === "PROCESSING" ? "READY_FOR_PICKUP" : "COMPLETED" } })} type="button">{order.status === "PAID" ? "Начать сборку · принять заказ ↗" : order.status === "PROCESSING" ? "Готов к выдаче ↗" : "Отметить выданным ↗"}</button> : null}
+      <button className={styles.cancelButton} disabled={action.isPending} onClick={() => { setCancelOpen((value) => !value); setCancelError(""); }} type="button">{cancelOpen ? "Закрыть отмену" : "Отменить заказ"}</button>
     </div> : null}
     {cancelOpen && (order.status === "PAID" || accepted) ? <div className={styles.cancelPanel}>
       <strong>Отмена заказа №{order.number}</strong>
       <p>{accepted ? "Заказ уже принят. Укажите причину для покупателя." : "Заказ ещё не принят. Причину можно не указывать."} Возврат оплаты оформляется отдельно и будет отмечен только после подтверждения провайдера.</p>
       <label htmlFor={`cancel-reason-${order.id}`}>Причина отмены {accepted ? "(обязательно, от 10 символов)" : "(необязательно, от 10 символов)"}</label>
-      <textarea id={`cancel-reason-${order.id}`} maxLength={500} onChange={(event) => setCancelReason(event.target.value)} rows={3} value={cancelReason} />
-      <button disabled={action.isPending || (cancelReason.trim().length > 0 && cancelReason.trim().length < 10) || (accepted && cancelReason.trim().length < 10)} onClick={() => action.mutate({ path: `/api/admin/orders/${order.id}`, method: "DELETE", body: { reason: cancelReason.trim() || undefined } })} type="button">{action.isPending ? "Отменяем…" : "Подтвердить отмену"}</button>
+      <textarea id={`cancel-reason-${order.id}`} maxLength={500} onChange={(event) => { setCancelReason(event.target.value); setCancelError(""); }} rows={3} value={cancelReason} />
+      <button disabled={action.isPending || (cancelReason.trim().length > 0 && cancelReason.trim().length < 10) || (accepted && cancelReason.trim().length < 10)} onClick={() => action.mutate({ path: `/api/admin/orders/${order.id}`, method: "DELETE", body: { reason: cancelReason.trim() || undefined } }, {
+        onSuccess: () => { setCancelOpen(false); setCancelReason(""); setCancelError(""); },
+        onError: (error) => setCancelError(error.message === "Не удалось выполнить действие." ? "Не удалось отменить заказ. Обновите страницу и попробуйте снова." : error.message),
+      })} type="button">{action.isPending ? "Отменяем…" : "Подтвердить отмену"}</button>
+      {cancelError ? <p role="alert">{cancelError}</p> : null}
     </div> : null}
   </article>;
 }

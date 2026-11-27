@@ -211,6 +211,8 @@
 .cancelPanel textarea { width: 100%; min-height: 80px; padding: .7rem; border: 1px solid #cfc9c1; border-radius: 7px; background: #fff; color: #171717; font: inherit; resize: vertical; }
 .cancelPanel button { justify-self: start; min-height: 44px; padding: .7rem 1rem; border: 0; border-radius: 7px; background: #171717; color: #fff; font: inherit; font-size: .83rem; font-weight: 800; cursor: pointer; }
 .cancelPanel button:disabled { opacity: .55; cursor: not-allowed; }
+.cancelButton:disabled { opacity: .55; cursor: not-allowed; }
+.cancelPanel [role='alert'] { color: #a32e21; font-weight: 700; }
 .refundNotice { margin-top: .75rem; }
 .cancelButton:focus-visible, .cancelPanel button:focus-visible, .cancelPanel textarea:focus-visible { outline: 2px solid #294bc9; outline-offset: 2px; }
 @media (max-width: 1200px) {
