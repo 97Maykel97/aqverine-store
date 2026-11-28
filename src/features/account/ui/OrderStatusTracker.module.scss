@@ -27,7 +27,7 @@
   content: "";
 }
 
-.step.done::after { background: var(--color-cobalt); }
+.step.done::after { background: #ff5b3d; }
 
 .marker {
   display: grid;
@@ -42,12 +42,12 @@
   letter-spacing: -.02em;
 }
 
-.done .marker { border-color: var(--color-cobalt); background: var(--color-cobalt); color: #fff; }
-.current .marker { border-color: var(--color-cobalt); color: var(--color-cobalt); box-shadow: 0 0 0 3px rgb(40 75 209 / 12%); }
+.done .marker { border-color: #ff5b3d; background: #ff5b3d; color: #171717; }
+.current .marker { border-color: #ff5b3d; color: #e9492b; box-shadow: 0 0 0 3px rgb(255 91 61 / 15%); }
 
 .label { max-width: 7rem; font-size: .71rem; font-weight: 700; line-height: 1.35; }
 .current .label { color: var(--color-ink); font-weight: 900; }
-.done .label { color: var(--color-cobalt); }
+.done .label { color: #b93922; }
 
 .exception {
   display: flex;
@@ -58,7 +58,7 @@
   background: #f5f1ed;
 }
 
-.refunded { background: #edf1fb; }
+.refunded { background: #fff1ec; }
 .exceptionIcon { display: grid; width: 1.7rem; height: 1.7rem; flex: 0 0 auto; place-items: center; border: 1px solid currentColor; border-radius: 50%; color: var(--color-ink); font-size: 1.1rem; line-height: 1; }
 .exception strong { font-size: .85rem; }
 .exception p { margin: .25rem 0 0; color: var(--color-muted); font-size: .78rem; line-height: 1.4; }

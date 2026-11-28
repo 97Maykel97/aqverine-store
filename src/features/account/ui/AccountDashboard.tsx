@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { keepPreviousData, QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { cancelAccountOrder, fetchAccountOrder, fetchAccountOrders, fetchAccountProfile, saveAccountProfile } from "@/features/account/api/account-client";
@@ -138,14 +138,12 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
   return (
     <section className={styles.page} aria-labelledby="account-title">
       <div className={styles.hero}>
-        <picture className={styles.heroPhoto}>
-          <source media="(max-width: 700px)" srcSet="/images/account-editorial-mobile.webp" type="image/webp" />
-          <Image alt="" fill priority sizes="100vw" src="/images/account-editorial-wide.webp" />
-        </picture>
+        <div className={styles.heroPhoto}>
+          <Image alt="" fill priority sizes="100vw" src="/images/account-editorial-orange.webp" />
+        </div>
         <div className={styles.heroCopy}>
-          <h1 id="account-title">ЛИЧНЫЙ КАБИНЕТ</h1>
+          <h1 id="account-title">Личный кабинет</h1>
           <p className={styles.greeting}>{profileQuery.data.fullName ? `Привет, ${profileQuery.data.fullName}!` : "Привет!"}</p>
-          <p className={styles.heroDescription}>Здесь твои заказы и личные данные.</p>
         </div>
       </div>
 
@@ -157,7 +155,7 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
       <div className={styles.sections}>
         <section className={styles.orders} aria-labelledby="orders-heading">
           <div className={styles.sectionHeading}>
-            <h2 id="orders-heading">{page === 1 ? "Мой заказ" : "История заказов"}</h2>
+            <h2 id="orders-heading">Заказы</h2>
             <span aria-hidden="true" className={styles.sectionRule} />
             <p>{orders && orders.total > 0 ? `${orders.total} ${pluralizeRu(orders.total, { one: "заказ", few: "заказа", many: "заказов" })}` : "История покупок"}</p>
           </div>
@@ -187,12 +185,10 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
                 {displayOrders.map((order, index) => {
                   const featured = page === 1 && index === 0;
                   const firstItem = order.items[0];
-                  const matchingProduct = featured && firstItem ? mockProducts.find((product) => product.name === firstItem.productName) : undefined;
+                  const matchingProduct = firstItem ? mockProducts.find((product) => product.name === firstItem.productName) : undefined;
                   const productImage = matchingProduct && firstItem ? getProductImage(matchingProduct, firstItem.color) : null;
-                  return <Fragment key={order.id}>
-                  {index === 1 && page === 1 ? <h3 className={styles.historyHeading}>История заказов</h3> : null}
-                  <article className={`${styles.order} ${featured ? styles.featuredOrder : styles.historyOrder} ${productImage ? styles.withImage : ""}`}>
-                    {productImage ? <div className={styles.orderVisual}><Image alt={productImage.alt} fill sizes="(max-width: 580px) 96px, 180px" src={productImage.src} /></div> : null}
+                  return <article className={`${styles.order} ${featured ? styles.featuredOrder : styles.historyOrder} ${productImage ? styles.withImage : ""}`} key={order.id}>
+                    {productImage ? <div className={styles.orderVisual}><Image alt={productImage.alt} fill sizes="(max-width: 580px) 96px, (max-width: 1100px) 120px, 180px" src={productImage.src} /></div> : null}
                     <div className={styles.orderTop}>
                       <div><span className={styles.orderNumber}>Заказ №{order.number}</span><time dateTime={order.createdAt}>{new Date(order.createdAt).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" })}</time></div>
                       <strong>{formatUsdMinor(order.totalMinor)}</strong>
@@ -208,8 +204,8 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
                     {order.cancelReason ? <p className={styles.cancelReason}>Причина отмены: {order.cancelReason}</p> : null}
                     {order.status === "CANCELLED" && (order.paymentStatus === "FAILED" || order.paymentStatus === "CANCELLED")
                       ? <RetryPaymentButton orderId={order.id} /> : null}
-                    <button aria-expanded={selectedOrderId === order.id} className={styles.detailButton} disabled={showingPreviousPage} onClick={() => setSelectedOrderId(selectedOrderId === order.id ? null : order.id)} type="button">
-                      {selectedOrderId === order.id ? "Скрыть детали" : "Посмотреть детали"} <span aria-hidden="true">↗</span>
+                    <button aria-expanded={selectedOrderId === order.id} aria-label={selectedOrderId === order.id ? "Скрыть детали" : "Посмотреть детали"} className={styles.detailButton} disabled={showingPreviousPage} onClick={() => setSelectedOrderId(selectedOrderId === order.id ? null : order.id)} type="button">
+                      {selectedOrderId === order.id ? "Скрыть детали" : "Подробнее"} <span aria-hidden="true">→</span>
                     </button>
                     {selectedOrderId === order.id ? (
                       <div className={styles.orderDetail}>
@@ -224,8 +220,7 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
                         ) : null}
                       </div>
                     ) : null}
-                  </article>
-                  </Fragment>;
+                  </article>;
                 })}
               </div>
               {orders.pages > 1 ? (
