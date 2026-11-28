@@ -2,8 +2,9 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { keepPreviousData, QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { cancelAccountOrder, fetchAccountOrder, fetchAccountOrders, fetchAccountProfile, saveAccountProfile } from "@/features/account/api/account-client";
@@ -12,6 +13,7 @@ import { profileFormSchema, type ProfileFormFields } from "@/features/account/mo
 import { AccountEmailChangeForm } from "@/features/account/ui/AccountEmailChangeForm";
 import { OrderStatusTracker } from "@/features/account/ui/OrderStatusTracker";
 import { LogoutButton } from "@/features/auth/ui/LogoutButton";
+import { getProductImage, mockProducts } from "@/features/catalog/model/mock-products";
 import { RetryPaymentButton } from "@/features/payments/ui/RetryPaymentButton";
 import { formatUsdMinor } from "@/shared/lib/format-money";
 import { pluralizeRu } from "@/shared/lib/pluralize-ru";
@@ -121,6 +123,12 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
 
   const orders = ordersQuery.data;
   const showingPreviousPage = ordersQuery.isPlaceholderData;
+  const featuredOrder = page === 1 ? orders?.items.find((order) =>
+    order.status !== "COMPLETED" && order.status !== "CANCELLED" && order.status !== "REFUNDED"
+  ) ?? orders?.items[0] : undefined;
+  const displayOrders = orders ? featuredOrder
+    ? [featuredOrder, ...orders.items.filter((order) => order.id !== featuredOrder.id)]
+    : orders.items : [];
   const refreshOrders = async () => {
     setOrdersRefreshed(false);
     const result = await ordersQuery.refetch();
@@ -129,48 +137,28 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
 
   return (
     <section className={styles.page} aria-labelledby="account-title">
-      <div className={styles.topline}><span>ACCOUNT / AQVERINE</span><span>ТВОЙ ГОРОД. ТВОИ ПРАВИЛА.</span></div>
-      <div className={styles.heading}>
-        <div>
-          <h1 id="account-title">ЛИЧНЫЙ<br /><em>КАБИНЕТ.</em></h1>
-          <p>{profileQuery.data.fullName ? `Привет, ${profileQuery.data.fullName}.` : "Всё важное о твоём аккаунте — здесь."}</p>
-        </div>
-        <div className={styles.accountActions}>
-          <span className={styles.email}>{initialProfile.email}</span>
-          {isAdmin ? <Link className={styles.adminSwitch} href="/aqverine-control">Панель управления <span aria-hidden="true">↗</span></Link> : null}
-          <Link href="/catalog">Вернуться к вещам <span aria-hidden="true">↗</span></Link>
-          <Link href="/account/update-password">Изменить пароль</Link>
-          <LogoutButton />
+      <div className={styles.hero}>
+        <picture className={styles.heroPhoto}>
+          <source media="(max-width: 700px)" srcSet="/images/account-editorial-mobile.webp" type="image/webp" />
+          <Image alt="" fill priority sizes="100vw" src="/images/account-editorial-wide.webp" />
+        </picture>
+        <div className={styles.heroCopy}>
+          <h1 id="account-title">ЛИЧНЫЙ КАБИНЕТ</h1>
+          <p className={styles.greeting}>{profileQuery.data.fullName ? `Привет, ${profileQuery.data.fullName}!` : "Привет!"}</p>
+          <p className={styles.heroDescription}>Здесь твои заказы и личные данные.</p>
         </div>
       </div>
 
+      <div className={styles.content}>
+        <div className={styles.accountActions}>
+          {isAdmin ? <Link className={styles.adminSwitch} href="/aqverine-control">Панель управления <span aria-hidden="true">↗</span></Link> : null}
+          <Link href="/catalog">Вернуться к вещам <span aria-hidden="true">↗</span></Link>
+        </div>
       <div className={styles.sections}>
-        <section className={styles.profile} aria-labelledby="profile-heading">
-          <div className={styles.sectionHeading}><h2 id="profile-heading">Личные данные</h2><p>Контакты для оформления заказа</p></div>
-          {profileQuery.isError ? (
-            <div className={styles.notice} role="alert">{sessionExpired(profileQuery.error) ? "Сессия завершилась." : "Не удалось обновить данные."} {sessionExpired(profileQuery.error) ? <Link href="/login">Войти снова</Link> : <button onClick={() => void profileQuery.refetch()} type="button">Повторить</button>}</div>
-          ) : null}
-          <form method="post" noValidate onSubmit={form.handleSubmit(submit)}>
-            <label htmlFor="account-full-name">Имя</label>
-            <input aria-invalid={Boolean(form.formState.errors.fullName)} autoComplete="name" id="account-full-name" placeholder="Как к тебе обращаться" {...form.register("fullName")} />
-            {form.formState.errors.fullName ? <small role="alert">{form.formState.errors.fullName.message}</small> : null}
-
-            <label htmlFor="account-phone">Телефон</label>
-            <input aria-invalid={Boolean(form.formState.errors.phone)} autoComplete="tel" id="account-phone" placeholder="+1 555 123 4567" type="tel" {...form.register("phone")} />
-            {form.formState.errors.phone ? <small role="alert">{form.formState.errors.phone.message}</small> : null}
-
-            <button className={styles.saveButton} disabled={saveProfile.isPending || !form.formState.isDirty} type="submit">
-              {saveProfile.isPending ? "Сохраняем…" : "Сохранить данные"} <span aria-hidden="true">↗</span>
-            </button>
-            {feedback === "saved" ? <p className={styles.success} role="status">Данные сохранены.</p> : null}
-            {feedback === "error" ? <p className={styles.error} role="alert">{sessionExpired(saveProfile.error) ? <>Сессия завершилась. <Link href="/login">Войти снова</Link></> : "Не удалось сохранить данные. Попробуйте ещё раз."}</p> : null}
-          </form>
-          <AccountEmailChangeForm email={profileQuery.data.email} />
-        </section>
-
         <section className={styles.orders} aria-labelledby="orders-heading">
           <div className={styles.sectionHeading}>
-            <h2 id="orders-heading">Твои заказы</h2>
+            <h2 id="orders-heading">{page === 1 ? "Мой заказ" : "История заказов"}</h2>
+            <span aria-hidden="true" className={styles.sectionRule} />
             <p>{orders && orders.total > 0 ? `${orders.total} ${pluralizeRu(orders.total, { one: "заказ", few: "заказа", many: "заказов" })}` : "История покупок"}</p>
           </div>
           <div className={styles.orderControls}>
@@ -196,14 +184,21 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
             <>
               {showingPreviousPage ? <p className={styles.loading} role="status">Загружаем следующую страницу…</p> : null}
               <div className={styles.orderList} aria-busy={showingPreviousPage}>
-                {orders.items.map((order) => (
-                  <article className={styles.order} key={order.id}>
+                {displayOrders.map((order, index) => {
+                  const featured = page === 1 && index === 0;
+                  const firstItem = order.items[0];
+                  const matchingProduct = featured && firstItem ? mockProducts.find((product) => product.name === firstItem.productName) : undefined;
+                  const productImage = matchingProduct && firstItem ? getProductImage(matchingProduct, firstItem.color) : null;
+                  return <Fragment key={order.id}>
+                  {index === 1 && page === 1 ? <h3 className={styles.historyHeading}>История заказов</h3> : null}
+                  <article className={`${styles.order} ${featured ? styles.featuredOrder : styles.historyOrder} ${productImage ? styles.withImage : ""}`}>
+                    {productImage ? <div className={styles.orderVisual}><Image alt={productImage.alt} fill sizes="(max-width: 580px) 96px, 180px" src={productImage.src} /></div> : null}
                     <div className={styles.orderTop}>
                       <div><span className={styles.orderNumber}>Заказ №{order.number}</span><time dateTime={order.createdAt}>{new Date(order.createdAt).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" })}</time></div>
                       <strong>{formatUsdMinor(order.totalMinor)}</strong>
                     </div>
                     <div className={styles.orderMeta}><span>{orderLabels[order.status]}</span><span>Оплата: {order.paymentStatus ? paymentLabels[order.paymentStatus] : "не создана"}</span><span>{order.items.length} {pluralizeRu(order.items.length, { one: "позиция", few: "позиции", many: "позиций" })}</span></div>
-                    <OrderStatusTracker order={order} />
+                    {featured ? <OrderStatusTracker order={order} /> : null}
                     {order.status === "PAID" ? <div className={styles.cancelArea}>
                       {confirmCancelId === order.id ? <div className={styles.cancelConfirm}>
                         <p>Отменить заказ №{order.number}? После отмены деньги не считаются возвращёнными, пока это не подтвердит платёжный провайдер.</p>
@@ -230,7 +225,8 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
                       </div>
                     ) : null}
                   </article>
-                ))}
+                  </Fragment>;
+                })}
               </div>
               {orders.pages > 1 ? (
                 <nav aria-label="Страницы заказов" className={styles.pagination}>
@@ -242,6 +238,37 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
             </>
           ) : null}
         </section>
+        <section className={styles.profile} aria-labelledby="profile-heading">
+          <div className={styles.sectionHeading}><h2 id="profile-heading">Личные данные</h2></div>
+          {profileQuery.isError ? (
+            <div className={styles.notice} role="alert">{sessionExpired(profileQuery.error) ? "Сессия завершилась." : "Не удалось обновить данные."} {sessionExpired(profileQuery.error) ? <Link href="/login">Войти снова</Link> : <button onClick={() => void profileQuery.refetch()} type="button">Повторить</button>}</div>
+          ) : null}
+          <form method="post" noValidate onSubmit={form.handleSubmit(submit)}>
+            <label htmlFor="account-full-name">Имя</label>
+            <input aria-invalid={Boolean(form.formState.errors.fullName)} autoComplete="name" id="account-full-name" placeholder="Как к тебе обращаться" {...form.register("fullName")} />
+            {form.formState.errors.fullName ? <small role="alert">{form.formState.errors.fullName.message}</small> : null}
+
+            <label htmlFor="account-phone">Телефон</label>
+            <input aria-invalid={Boolean(form.formState.errors.phone)} autoComplete="tel" id="account-phone" placeholder="+1 555 123 4567" type="tel" {...form.register("phone")} />
+            {form.formState.errors.phone ? <small role="alert">{form.formState.errors.phone.message}</small> : null}
+
+            <button className={styles.saveButton} disabled={saveProfile.isPending || !form.formState.isDirty} type="submit">
+              {saveProfile.isPending ? "Сохраняем…" : "Сохранить данные"} <span aria-hidden="true">↗</span>
+            </button>
+            {feedback === "saved" ? <p className={styles.success} role="status">Данные сохранены.</p> : null}
+            {feedback === "error" ? <p className={styles.error} role="alert">{sessionExpired(saveProfile.error) ? <>Сессия завершилась. <Link href="/login">Войти снова</Link></> : "Не удалось сохранить данные. Попробуйте ещё раз."}</p> : null}
+          </form>
+          <div className={styles.emailField}><span>Электронная почта</span><p>{profileQuery.data.email}</p></div>
+          <details className={styles.emailChange}>
+            <summary>Изменить почту</summary>
+            <AccountEmailChangeForm email={profileQuery.data.email} />
+          </details>
+          <div className={styles.profileLinks}>
+            <Link href="/account/update-password">Изменить пароль</Link>
+            <LogoutButton />
+          </div>
+        </section>
+      </div>
       </div>
     </section>
   );
