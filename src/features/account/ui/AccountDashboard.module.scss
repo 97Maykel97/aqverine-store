@@ -1,7 +1,7 @@
 .page { min-height: 70svh; background: #fff; color: #171717; }
 .hero { position: relative; height: clamp(15.5rem, 18.5vw, 21rem); overflow: hidden; background: #171717; color: #fff; }
-.heroPhoto { position: absolute; inset: 0; background: linear-gradient(90deg, #121212 0 40%, transparent 68%), linear-gradient(180deg, #f15012 0%, #fb5711 20%, #942409 36%, #6a1904 100%); }
-.heroPhoto img { object-fit: contain; object-position: center; mask-image: linear-gradient(90deg, transparent 18%, #000 28% 63%, transparent 77%); }
+.heroPhoto { position: absolute; inset: 0; background: #121212; }
+.heroPhoto img { object-fit: contain; object-position: center; mask-image: linear-gradient(90deg, transparent 19%, #000 30% 60%, transparent 70%); }
 .heroCopy { position: relative; display: flex; flex-direction: column; justify-content: center; width: min(100%, 1700px); height: 100%; margin: 0 auto; padding: 1rem clamp(1.25rem, 4.5vw, 5rem); }
 .hero h1 { max-width: 49%; margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(2.9rem, 5vw, 5.1rem); font-style: italic; font-weight: 400; letter-spacing: -.055em; line-height: 1.03; }
 .hero h1::after { display: block; width: 5.2rem; height: .32rem; margin: .8rem 0 1rem; background: #ff5b3d; content: ''; }
