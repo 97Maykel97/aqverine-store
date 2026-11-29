@@ -1,4 +1,4 @@
-name: Quality checks
+name: AQVERINE CI
 
 on:
   push:
@@ -7,21 +7,44 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm run test:unit
-      - run: npm run test:integration
-      - run: npm run test:component
-      - run: npx playwright install --with-deps chrome
-      - run: npm run test:e2e
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck and generate Prisma client
+        run: npm run typecheck
+      - name: Unit, integration and component tests
+        run: npm run test:run
+      - name: Install Chrome for E2E
+        run: npx playwright install --with-deps chrome
+      - name: Production build and E2E
+        id: e2e
+        run: npm run test:e2e
+        env:
+          TMPDIR: ${{ runner.temp }}
+      - name: Upload E2E failure diagnostics
+        if: ${{ failure() && steps.e2e.outcome == 'failure' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-failures
+          path: ${{ runner.temp }}/aqverine-playwright-results
+          if-no-files-found: ignore
+          retention-days: 7
