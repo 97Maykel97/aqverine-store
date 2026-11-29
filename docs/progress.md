@@ -1,5 +1,14 @@
 # Журнал прогресса AQVERINE
 
+## 2026-11-29 — Сборка актуального проекта и подготовка Render
+
+- В интеграционную ветку объединены последние изменения витрины, админки, кабинета и заказов, проверенный GitHub CI и отдельный фикс ошибок входа. Подготовлены `render.yaml`, безопасный `GET /api/health` и пошаговая инструкция публикации на Render.
+- Архитектурное решение: Render разворачивает один Node.js Web Service из `dev` после успешных GitHub checks. На бесплатном плане Prisma migrations выполняются во время build; seed остаётся отдельным осознанным действием. Production не включает локальный симулятор оплаты. Публикация сервиса ожидает аккаунт Render владельца проекта.
+- Изменены `render.yaml`, `src/app/api/health/route.ts`, `tests/health-route.test.ts`, `docs/render-deployment.md`, `README.md`, `docs/architecture.md`, `docs/implementation-plan.md`, `docs/progress.md`; включены файлы объединённых веток.
+- Новые переменные окружения: нет; Render Dashboard должен получить существующие `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` и `NEXT_PUBLIC_APP_URL` без сохранения значений в Git.
+- Изменения БД: объединены три уже созданные миграции витрины и статусов заказа; к удалённой БД в этой задаче они не применялись.
+- Проверено: Render Blueprint успешно разбирается, lint и typecheck прошли, 107 тестов Vitest и production build прошли. Запущенный production-сервер вернул `200` и `{"status":"ok"}` на `/api/health`; главная и каталог на ширине 320 px не имеют горизонтальной прокрутки.
+
 ## 2026-11-29 — Обновление GitHub CI
 
 - Проверено, что репозиторий `97Maykel97/aqverine-store` и ветка `dev` уже опубликованы на GitHub. Существующий CI обновлён: актуальные версии официальных Actions, установка зависимостей через `npm ci`, lint, typecheck с генерацией Prisma Client, единый запуск Vitest, production build и Playwright E2E. Добавлены отмена устаревших запусков и загрузка диагностических файлов только при сбое E2E. Next.js и `eslint-config-next` обновлены до 16.4.6: предыдущая версия 16.4.2 останавливала чистую production build из-за предупреждения о безопасности. Исправлена гостевая демо-проверка checkout при недоступном провайдере оплаты.
