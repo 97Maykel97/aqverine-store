@@ -7,6 +7,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
+import { OrderHistoryFilterBar } from "@/shared/ui/OrderHistoryFilters";
+import { useOrderHistoryLocation } from "@/shared/lib/use-order-history-location";
 
 import { getStorageImageUrl } from "@/features/catalog/api/storage-image-url";
 import { formatPrice } from "@/features/catalog/model/mock-products";
@@ -107,7 +109,7 @@ function useAdminAction(onMessage: (message: string) => void) {
 export function AdminDashboard() {
   const [tab, setTab] = useState<AdminSection>("products");
   const [productPage, setProductPage] = useState(1);
-  const [orderPage, setOrderPage] = useState(1);
+  const { page: orderPage, filters: orderDateFilters, ready: orderLocationReady, setPage: setOrderPage, setFilters: setOrderDateFilters } = useOrderHistoryLocation(true);
   const [orderNumberDraft, setOrderNumberDraft] = useState("");
   const [orderNumber, setOrderNumber] = useState("");
   const [orderStatus, setOrderStatus] = useState<AdminOrder["status"] | "ALL">("ALL");
@@ -116,6 +118,34 @@ export function AdminDashboard() {
   const [productStatus, setProductStatus] = useState<AdminProduct["status"] | "ALL">("ALL");
   const [newProductOpen, setNewProductOpen] = useState(false);
   const [message, setMessage] = useState("");
+  useEffect(() => {
+    const sync = () => {
+      const params = new URLSearchParams(window.location.search);
+      const section = params.get("tab");
+      setTab(section === "overview" || section === "orders" || section === "store" ? section : "products");
+      const number = params.get("number") ?? "";
+      setOrderNumber(/^\d+$/.test(number) ? number : "");
+      setOrderNumberDraft(/^\d+$/.test(number) ? number : "");
+      const status = params.get("status");
+      setOrderStatus(orderSchema.shape.status.safeParse(status).success ? status as AdminOrder["status"] : "ALL");
+    };
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+  const updateOrderSearch = (changes: { number?: string; status?: AdminOrder["status"] | "ALL" }) => {
+    const params = new URLSearchParams(window.location.search);
+    params.set("tab", "orders");
+    params.delete("page");
+    if (changes.number !== undefined) {
+      if (changes.number) params.set("number", changes.number); else params.delete("number");
+    }
+    if (changes.status !== undefined) {
+      if (changes.status !== "ALL") params.set("status", changes.status); else params.delete("status");
+    }
+    window.history.pushState(null, "", `${window.location.pathname}?${params}`);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  };
   const overview = useQuery({
     queryKey: ["admin-overview"],
     queryFn: async () => overviewSchema.parse(await adminFetch("/api/admin/overview")),
@@ -131,14 +161,17 @@ export function AdminDashboard() {
     enabled: tab === "products",
   });
   const orders = useQuery({
-    queryKey: ["admin-orders", orderPage, orderNumber, orderStatus],
+    queryKey: ["admin-orders", orderPage, orderNumber, orderStatus, orderDateFilters.from, orderDateFilters.to, orderDateFilters.sort],
     queryFn: async () => {
       const params = new URLSearchParams({ page: String(orderPage) });
       if (orderNumber) params.set("number", orderNumber);
       if (orderStatus !== "ALL") params.set("status", orderStatus);
+      if (orderDateFilters.from) params.set("from", orderDateFilters.from);
+      if (orderDateFilters.to) params.set("to", orderDateFilters.to);
+      if (orderDateFilters.sort === "oldest") params.set("sort", "oldest");
       return ordersSchema.parse(await adminFetch(`/api/admin/orders?${params}`));
     },
-    enabled: tab === "orders",
+    enabled: tab === "orders" && orderLocationReady,
   });
   const recentOrders = useQuery({
     queryKey: ["admin-recent-orders"],
@@ -146,7 +179,13 @@ export function AdminDashboard() {
     enabled: tab === "overview",
   });
   const action = useAdminAction(setMessage);
-  const selectSection = (section: AdminSection) => { setMessage(""); setTab(section); };
+  const selectSection = (section: AdminSection) => {
+    setMessage(""); setTab(section);
+    const params = new URLSearchParams(window.location.search);
+    if (section === "products") params.delete("tab"); else params.set("tab", section);
+    const search = params.toString();
+    window.history.pushState(null, "", `${window.location.pathname}${search ? `?${search}` : ""}`);
+  };
   const productFilters: { value: AdminProduct["status"] | "ALL"; label: string }[] = [
     { value: "ALL", label: "Все" }, { value: "PUBLISHED", label: "Опубликованы" },
     { value: "DRAFT", label: "Черновики" }, { value: "ARCHIVED", label: "Архив" },
@@ -199,18 +238,15 @@ export function AdminDashboard() {
         </div>
       ) : tab === "orders" ? (
         <div aria-label="Заказы" id="admin-panel-orders" role="tabpanel">
-          <form className={styles.orderToolbar} onSubmit={(event) => { event.preventDefault(); setOrderPage(1); setOrderNumber(orderNumberDraft.replace(/\D/g, "")); }} role="search">
-            <label><span className={styles.visuallyHidden}>Номер заказа</span><input inputMode="numeric" onChange={(event) => setOrderNumberDraft(event.target.value)} placeholder="Номер заказа" type="search" value={orderNumberDraft} /></label>
+          <form className={styles.orderToolbar} onSubmit={(event) => { event.preventDefault(); updateOrderSearch({ number: orderNumberDraft.replace(/\D/g, "") }); }} role="search">
+            <label><span className={styles.visuallyHidden}>Номер заказа</span><input inputMode="numeric" name="order-number" onChange={(event) => setOrderNumberDraft(event.target.value)} placeholder="Номер заказа" type="search" value={orderNumberDraft} /></label>
             <button type="submit">Найти</button>
-            <div aria-label="Статус заказа" className={styles.orderFilters}>
-              {orderFilters.map(([value, label]) =>
-                <button aria-pressed={orderStatus === value} key={value} onClick={() => { setOrderStatus(value); setOrderPage(1); }} type="button">{label}</button>)}
-            </div>
-            <label className={styles.mobileOrderSelect}>Статус заказа<select onChange={(event) => { setOrderStatus(orderFilters.find(([value]) => value === event.target.value)?.[0] ?? "ALL"); setOrderPage(1); }} value={orderStatus}>{orderFilters.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className={styles.mobileOrderSelect}>Статус<select name="order-status" onChange={(event) => updateOrderSearch({ status: orderFilters.find(([value]) => value === event.target.value)?.[0] ?? "ALL" })} value={orderStatus}>{orderFilters.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           </form>
+          <OrderHistoryFilterBar onChange={setOrderDateFilters} total={orders.data?.total} value={orderDateFilters} />
           {orders.isPending ? <p className={styles.state} role="status">Загружаем заказы…</p> :
             orders.isError ? <p className={styles.state} role="alert">Не удалось загрузить заказы. <button onClick={() => void orders.refetch()} type="button">Повторить</button></p> :
-              orders.data.items.length === 0 ? <p className={styles.state}>{orderNumber || orderStatus !== "ALL" ? "Заказов по выбранным условиям нет." : "Заказов пока нет."}</p> :
+              orders.data.items.length === 0 ? <p className={styles.state}>{orderNumber || orderStatus !== "ALL" || orderDateFilters.from || orderDateFilters.to ? "Заказов по выбранным условиям нет." : "Заказов пока нет."}</p> :
                 <div className={styles.orderList}>{orders.data.items.map((order) => <OrderCard action={action} key={order.id} order={order} />)}</div>}
           {orders.data && orders.data.total > 25 ? <Pagination onChange={setOrderPage} page={orderPage} total={orders.data.total} /> : null}
         </div>

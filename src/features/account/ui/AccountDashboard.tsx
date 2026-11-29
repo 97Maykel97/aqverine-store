@@ -6,6 +6,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { OrderHistoryFilterBar } from "@/shared/ui/OrderHistoryFilters";
+import { useOrderHistoryLocation } from "@/shared/lib/use-order-history-location";
 
 import { cancelAccountOrder, fetchAccountOrder, fetchAccountOrders, fetchAccountProfile, saveAccountProfile } from "@/features/account/api/account-client";
 import type { AccountOrders, AccountProfile } from "@/features/account/model/account-contracts";
@@ -52,7 +54,7 @@ export function AccountDashboard(props: AccountDashboardProps) {
 
 function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = false }: AccountDashboardProps) {
   const queryClient = useQueryClient();
-  const [page, setPage] = useState(1);
+  const { page, filters, ready, setPage, setFilters } = useOrderHistoryLocation();
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<"saved" | "error" | null>(null);
   const [ordersRefreshed, setOrdersRefreshed] = useState(false);
@@ -66,10 +68,21 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
     staleTime: 30_000,
   });
   const ordersQuery = useQuery({
-    queryKey: ["account", "orders", page],
-    queryFn: () => fetchAccountOrders(page),
-    initialData: page === 1 ? initialOrders : undefined,
+    queryKey: ["account", "orders", page, filters.from, filters.to, filters.sort],
+    queryFn: () => fetchAccountOrders(page, filters),
+    initialData: page === 1 && !filters.from && !filters.to && filters.sort === "newest" ? initialOrders : undefined,
+    enabled: ready,
     placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    refetchInterval: (query) => query.state.status !== "error" && query.state.data?.items.some((order) =>
+      order.status === "PENDING_PAYMENT" || order.status === "PAID" || order.status === "PROCESSING" || order.status === "READY_FOR_PICKUP"
+    ) ? 30_000 : false,
+    refetchIntervalInBackground: false,
+  });
+  const currentOrderQuery = useQuery({
+    queryKey: ["account", "orders", 1, undefined, undefined, "newest"],
+    queryFn: () => fetchAccountOrders(1),
+    initialData: initialOrders,
     staleTime: 30_000,
     refetchInterval: (query) => query.state.status !== "error" && query.state.data?.items.some((order) =>
       order.status === "PENDING_PAYMENT" || order.status === "PAID" || order.status === "PROCESSING" || order.status === "READY_FOR_PICKUP"
@@ -123,12 +136,12 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
 
   const orders = ordersQuery.data;
   const showingPreviousPage = ordersQuery.isPlaceholderData;
-  const featuredOrder = page === 1 ? orders?.items.find((order) =>
+  const featuredOrder = currentOrderQuery.data?.items.find((order) =>
     order.status !== "COMPLETED" && order.status !== "CANCELLED" && order.status !== "REFUNDED"
-  ) ?? orders?.items[0] : undefined;
+  ) ?? (page === 1 && !filters.from && !filters.to && filters.sort === "newest" ? orders?.items[0] : undefined);
   const displayOrders = orders ? featuredOrder
     ? [featuredOrder, ...orders.items.filter((order) => order.id !== featuredOrder.id)]
-    : orders.items : [];
+    : orders.items : featuredOrder ? [featuredOrder] : [];
   const refreshOrders = async () => {
     setOrdersRefreshed(false);
     const result = await ordersQuery.refetch();
@@ -160,30 +173,32 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
             <p>{orders && orders.total > 0 ? `${orders.total} ${pluralizeRu(orders.total, { one: "заказ", few: "заказа", many: "заказов" })}` : "История покупок"}</p>
           </div>
           <div className={styles.orderControls}>
-            <p>Активные заказы обновляются каждые 30 секунд</p>
+            <p>{featuredOrder ? "Активный заказ закреплён выше истории · статусы обновляются каждые 30 секунд" : "Активные заказы обновляются каждые 30 секунд"}</p>
             <button disabled={ordersQuery.isFetching || showingPreviousPage} onClick={() => void refreshOrders()} type="button">
               {ordersQuery.isFetching ? "Обновляем…" : "Обновить статусы"} <span aria-hidden="true">↻</span>
             </button>
           </div>
+          <OrderHistoryFilterBar onChange={(next) => { setSelectedOrderId(null); setFilters(next); }} total={orders?.total} value={filters} />
           {ordersRefreshed ? <p className={styles.refreshFeedback} role="status">Статусы проверены.</p> : null}
           {cancelFeedback ? <p className={styles.refreshFeedback} role="status">{cancelFeedback}</p> : null}
           {ordersQuery.isPending ? <p className={styles.notice} role="status">Загружаем заказы…</p> : null}
           {ordersQuery.isError ? (
             <div className={styles.notice} role="alert">{sessionExpired(ordersQuery.error) ? "Сессия завершилась." : "Не удалось загрузить заказы."} {sessionExpired(ordersQuery.error) ? <Link href="/login">Войти снова</Link> : <button onClick={() => void ordersQuery.refetch()} type="button">Повторить</button>}</div>
           ) : null}
-          {orders && orders.items.length === 0 ? (
+          {orders && orders.items.length === 0 && !featuredOrder ? (
             <div className={styles.empty}>
-              <strong>Пока нет заказов.</strong>
-              <p>Когда покупка будет оформлена, здесь появятся её состав и статус.</p>
+              <strong>{filters.from || filters.to ? "За этот период заказов нет." : "Пока нет заказов."}</strong>
+              <p>{filters.from || filters.to ? "Выбери другой период или покажи все заказы." : "Когда покупка будет оформлена, здесь появятся её состав и статус."}</p>
+              {filters.from || filters.to ? <button onClick={() => setFilters({ sort: filters.sort })} type="button">Показать все</button> : null}
               <Link href="/catalog">Открыть каталог <span aria-hidden="true">↗</span></Link>
             </div>
           ) : null}
-          {orders && orders.items.length > 0 ? (
+          {displayOrders.length > 0 ? (
             <>
               {showingPreviousPage ? <p className={styles.loading} role="status">Загружаем следующую страницу…</p> : null}
               <div className={styles.orderList} aria-busy={showingPreviousPage}>
                 {displayOrders.map((order, index) => {
-                  const featured = page === 1 && index === 0;
+                  const featured = Boolean(featuredOrder) && index === 0;
                   const firstItem = order.items[0];
                   const matchingProduct = firstItem ? mockProducts.find((product) => product.name === firstItem.productName) : undefined;
                   const productImage = matchingProduct && firstItem ? getProductImage(matchingProduct, firstItem.color) : null;
@@ -223,11 +238,12 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
                   </article>;
                 })}
               </div>
-              {orders.pages > 1 ? (
+              {orders?.items.length === 0 && (filters.from || filters.to) ? <p className={styles.notice}>За этот период других заказов нет.</p> : null}
+              {orders && orders.pages > 1 ? (
                 <nav aria-label="Страницы заказов" className={styles.pagination}>
-                  <button disabled={page <= 1 || showingPreviousPage} onClick={() => { setSelectedOrderId(null); setPage((current) => current - 1); }} type="button">← Назад</button>
+                  <button disabled={page <= 1 || showingPreviousPage} onClick={() => { setSelectedOrderId(null); setPage(page - 1); }} type="button">← Назад</button>
                   <span>{page} / {orders.pages}</span>
-                  <button disabled={page >= orders.pages || showingPreviousPage} onClick={() => { setSelectedOrderId(null); setPage((current) => current + 1); }} type="button">Далее →</button>
+                  <button disabled={page >= orders.pages || showingPreviousPage} onClick={() => { setSelectedOrderId(null); setPage(page + 1); }} type="button">Далее →</button>
                 </nav>
               ) : null}
             </>

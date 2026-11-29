@@ -178,14 +178,15 @@
 .previewCard span { flex: none; font-weight: 900; }
 .creationFooter { grid-column: 1 / -1; display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: .6rem; padding: 1rem 0; }
 .creationFooter [role='alert'] { flex: 1 1 100%; margin: 0; }
-.orderToolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: 1rem; }
-.orderToolbar > label { flex: 1 1 180px; }
+.orderToolbar { display: grid; grid-template-columns: minmax(10rem, 1fr) auto minmax(12rem, 15rem); align-items: end; gap: .6rem; margin: 1.25rem 0 .5rem; }
+.orderToolbar > label { min-width: 0; }
 .orderToolbar input { width: 100%; min-height: 46px; padding: .7rem 1rem; border: 1px solid #cfcac0; border-radius: 8px; background: #fff; color: #171717; font: inherit; }
 .orderToolbar > button { min-height: 46px; padding: .7rem 1rem; border: 0; border-radius: 8px; background: #171717; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
 .orderFilters { display: flex; flex-wrap: wrap; gap: .3rem; }
 .orderFilters button { min-height: 46px; padding: .65rem .85rem; border: 1px solid #ddd9d3; border-radius: 7px; background: #fff; color: #171717; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
 .orderFilters button[aria-pressed='true'] { border-color: #ff5b3d; background: #ff5b3d; }
-.mobileOrderSelect { display: none; }
+.mobileOrderSelect { display: grid; gap: .3rem; color: #59554f; font-size: .74rem; font-weight: 800; }
+.mobileOrderSelect select { width: 100%; min-height: 46px; padding: .65rem .85rem; border: 1px solid #cfcac0; border-radius: 8px; background: #fff; color: #171717; font: inherit; font-size: .85rem; }
 .orderToolbar button:focus-visible, .orderToolbar input:focus-visible { outline: 2px solid #294bc9; outline-offset: 2px; }
 .orderList { gap: .9rem; }
 .orderCard { border-color: #ddd9d3; border-radius: 12px; }
@@ -277,7 +278,7 @@
   .filterTabs { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; width: 100%; }
   .filterTabs button { min-width: 0; min-height: 42px; padding: .5rem .35rem; font-size: .77rem; }
   .orderFilters { display: none; }
-  .orderToolbar .mobileOrderSelect { display: grid; grid-column: 1 / -1; gap: .35rem; width: 100%; color: #59554f; font-size: .78rem; font-weight: 800; }
+  .orderToolbar .mobileOrderSelect { display: grid; grid-column: 1 / -1; width: 100%; }
   .mobileOrderSelect select { width: 100%; min-height: 46px; padding: .65rem .85rem; border: 1px solid #cfcac0; border-radius: 8px; background: #fff; color: #171717; font: inherit; font-size: .9rem; }
   .mobileOrderSelect select:focus-visible { outline: 2px solid #294bc9; outline-offset: 2px; }
   .editorActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }

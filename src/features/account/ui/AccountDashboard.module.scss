@@ -35,6 +35,7 @@
 .empty strong { align-self: end; font-size: 1.3rem; }
 .empty p { margin: 0; color: #686868; }
 .empty a { border-bottom: 1px solid currentColor; font-size: .85rem; font-weight: 800; text-decoration: none; }
+.empty button { min-height: 40px; border: 0; border-bottom: 1px solid currentColor; padding: .4rem 0; background: transparent; color: #171717; font: inherit; font-size: .85rem; font-weight: 800; cursor: pointer; }
 .orderList { display: grid; }
 .order { min-width: 0; }
 .featuredOrder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(7.5rem, auto); gap: .4rem clamp(.8rem, 1.7vw, 1.5rem); align-items: start; border: 1px solid #171717; padding: clamp(.8rem, 1.2vw, 1.2rem); background: #fff; }

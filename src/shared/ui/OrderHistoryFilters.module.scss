@@ -1,0 +1,16 @@
+.bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem 1rem; align-items: center; margin: 0 0 1.35rem; border-block: 1px solid #d8d4cd; padding: .85rem 0; color: #171717; }
+.periods { display: flex; flex-wrap: wrap; gap: .4rem; min-width: 0; }
+.periods button, .yearLabel, .meta label { display: inline-flex; align-items: center; gap: .3rem; min-height: 40px; border: 1px solid #d8d4cd; padding: .4rem .75rem; background: #fff; color: #171717; font: inherit; font-size: .77rem; font-weight: 750; white-space: nowrap; }
+.periods button { cursor: pointer; }
+.periods button:hover, .periods button[aria-pressed='true'], .periods .calendarActive { border-color: #ff5b3d; background: #ff5b3d; color: #171717; }
+.yearLabel select, .meta select { max-width: 7.5rem; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 800; cursor: pointer; }
+.meta { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; color: #686868; font-size: .74rem; }
+.meta label { border-color: transparent; background: #f4f1ed; }
+.calendar { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: end; gap: .6rem; border-top: 1px solid #e1ddd6; padding-top: .85rem; }
+.calendar label { display: grid; gap: .3rem; color: #555; font-size: .75rem; font-weight: 800; }
+.calendar input { min-width: 0; min-height: 42px; border: 1px solid #d8d4cd; padding: .5rem; background: #fff; color: #171717; font: inherit; }
+.calendar button { min-height: 42px; border: 0; padding: .6rem 1rem; background: #171717; color: #fff; font: inherit; font-size: .8rem; font-weight: 800; cursor: pointer; }
+.error { flex-basis: 100%; color: #a5281f; font-size: .8rem; }
+.bar :is(button, input, select):focus-visible { outline: 2px solid #294bc9; outline-offset: 2px; }
+@media (max-width: 780px) { .bar { grid-template-columns: 1fr; } .meta { justify-content: space-between; } }
+@media (max-width: 440px) { .periods button, .yearLabel { flex: 1 1 auto; justify-content: center; } .calendar label { flex: 1 1 42%; } .calendar input { width: 100%; } .calendar button { width: 100%; } }
