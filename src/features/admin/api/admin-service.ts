@@ -3,6 +3,8 @@ import { OrderStatus, Prisma, ProductStatus } from "@/generated/prisma/client";
 import type { AdminProductCreateInput, AdminProductUpdateInput, AdminVariantCreateInput, AdminVariantUpdateInput } from "@/features/admin/model/admin-input";
 import { cleanupProductStorageImages, isProductStorageAvailable } from "@/features/admin/api/admin-storage";
 import { getPrisma } from "@/shared/lib/prisma";
+import { orderHistoryWhere } from "@/shared/lib/order-history";
+import type { OrderHistoryFilters } from "@/shared/lib/order-history";
 
 export class AdminDomainError extends Error {
   constructor(readonly code: "NOT_FOUND" | "PUBLISH_REQUIREMENTS" | "INVALID_TRANSITION" | "DELETE_REQUIRES_DRAFT" | "PRODUCT_IN_USE" | "STORAGE_UNAVAILABLE") {
@@ -170,18 +172,20 @@ export async function updateAdminVariant(variantId: string, input: AdminVariantU
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
-export type AdminOrderFilters = { number?: number; status?: OrderStatus };
+export type AdminOrderFilters = { number?: number; status?: OrderStatus } & Partial<OrderHistoryFilters>;
 
 export async function listAdminOrders(page: number, limit: number, filters: AdminOrderFilters = {}) {
   const prisma = getPrisma();
   const where: Prisma.OrderWhereInput = {
     ...(filters.number === undefined ? {} : { number: filters.number }),
     ...(filters.status === undefined ? {} : { status: filters.status }),
+    ...orderHistoryWhere(filters),
   };
+  const direction = filters.sort === "oldest" ? "asc" as const : "desc" as const;
   const [items, total] = await prisma.$transaction([
     prisma.order.findMany({
       where,
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * limit, take: limit,
+      orderBy: [{ createdAt: direction }, { id: direction }], skip: (page - 1) * limit, take: limit,
       select: {
         id: true, number: true, status: true, totalMinor: true, currency: true, createdAt: true, cancelReason: true,
         contactName: true, contactEmail: true, contactPhone: true,

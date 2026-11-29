@@ -1,5 +1,7 @@
 import { getPrisma } from "@/shared/lib/prisma";
 import type { ProfileUpdateInput } from "@/features/account/model/account-input";
+import { defaultOrderHistoryFilters, orderHistoryWhere } from "@/shared/lib/order-history";
+import type { OrderHistoryFilters } from "@/shared/lib/order-history";
 
 export async function getAccountProfile(userId: string, email: string) {
   const profile = await getPrisma().profile.findUnique({
@@ -37,17 +39,19 @@ const orderSelect = {
   },
 };
 
-export async function listAccountOrders(userId: string, page: number, limit: number) {
+export async function listAccountOrders(userId: string, page: number, limit: number, filters: OrderHistoryFilters = defaultOrderHistoryFilters) {
   const prisma = getPrisma();
+  const where = { userId, ...orderHistoryWhere(filters) };
+  const direction = filters.sort === "oldest" ? "asc" as const : "desc" as const;
   const [orders, total] = await prisma.$transaction([
     prisma.order.findMany({
-      where: { userId },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      where,
+      orderBy: [{ createdAt: direction }, { id: direction }],
       skip: (page - 1) * limit,
       take: limit,
       select: orderSelect,
     }),
-    prisma.order.count({ where: { userId } }),
+    prisma.order.count({ where }),
   ]);
   return {
     items: orders.map((order) => ({
