@@ -23,8 +23,22 @@ export async function POST(request: NextRequest) {
 
   try {
     const { data, error } = await context.client.auth.signInWithPassword(parsed.data);
-    if (error || !data.user) {
-      return context.finish(authJson({ message: "Неверный email или пароль." }, 401));
+    if (error) {
+      if (error.status === 429) {
+        return context.finish(authJson({ message: "Слишком много попыток входа. Попробуйте позже." }, 429));
+      }
+      if (error.code === "email_not_confirmed") {
+        return context.finish(authJson({ message: "Подтвердите адрес почты перед входом." }, 403));
+      }
+      if (error.code === "invalid_credentials") {
+        return context.finish(authJson({ message: "Неверный email или пароль." }, 401));
+      }
+      console.error("Authentication provider unavailable during sign-in", { status: error.status });
+      return context.finish(authJson({ message: "Сервис входа временно недоступен. Попробуйте позже." }, 503));
+    }
+    if (!data.user) {
+      console.error("Authentication provider returned no user during sign-in");
+      return context.finish(authJson({ message: "Сервис входа временно недоступен. Попробуйте позже." }, 503));
     }
 
     await syncAuthUser(data.user);
