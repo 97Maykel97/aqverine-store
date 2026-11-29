@@ -60,12 +60,12 @@ export function CheckoutExperience({ localPayment = false, paymentUnavailable = 
 
   const submit = async (values: CheckoutFields) => {
     setSubmitError("");
-    if (paymentUnavailable) return;
     if (!serverCart) {
       setValidated(true);
       reset();
       return;
     }
+    if (paymentUnavailable) return;
     const idempotencyKey = submissionKey ?? window.crypto.randomUUID();
     if (!submissionKey) setSubmissionKey(idempotencyKey);
     try {
