@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import { CartProvider } from "@/features/cart/ui/CartProvider";
-import { Footer } from "@/shared/ui/footer/Footer";
-import { Header } from "@/shared/ui/header/Header";
+import { AppChrome } from "@/shared/ui/AppChrome";
 
 import "./globals.scss";
 
@@ -37,9 +36,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
     <html lang="ru">
       <body>
         <CartProvider>
-          <Header />
-          <main id="main-content">{children}</main>
-          <Footer />
+          <AppChrome>{children}</AppChrome>
         </CartProvider>
       </body>
     </html>

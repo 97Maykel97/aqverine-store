@@ -15,13 +15,14 @@ const orderItemSchema = z.object({
   lineTotalMinor: z.number().int().nonnegative(),
 });
 
-const orderStatusSchema = z.enum(["PENDING_PAYMENT", "PAID", "PROCESSING", "COMPLETED", "CANCELLED", "REFUNDED"]);
+const orderStatusSchema = z.enum(["PENDING_PAYMENT", "PAID", "PROCESSING", "READY_FOR_PICKUP", "COMPLETED", "CANCELLED", "REFUNDED"]);
 const paymentStatusSchema = z.enum(["PENDING", "PAID", "FAILED", "CANCELLED", "REFUNDED"]).nullable();
 
 const orderSummarySchema = z.object({
   id: z.uuid(),
   number: z.number().int().positive(),
   status: orderStatusSchema,
+  cancelReason: z.string().nullable().optional(),
   paymentStatus: paymentStatusSchema,
   totalMinor: z.number().int().nonnegative(),
   currency: z.string().length(3),

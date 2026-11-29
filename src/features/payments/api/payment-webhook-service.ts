@@ -43,7 +43,8 @@ export async function applyVerifiedPaymentEvent(event: VerifiedPaymentEvent) {
         payment.order.status === OrderStatus.PENDING_PAYMENT) ||
       (event.outcome === "refunded" && payment.status === PaymentStatus.PAID &&
         (payment.order.status === OrderStatus.PAID || payment.order.status === OrderStatus.PROCESSING ||
-          payment.order.status === OrderStatus.COMPLETED))
+          payment.order.status === OrderStatus.READY_FOR_PICKUP ||
+          payment.order.status === OrderStatus.COMPLETED || payment.order.status === OrderStatus.CANCELLED))
     );
 
     const recorded = await transaction.paymentWebhookEvent.create({
@@ -74,9 +75,19 @@ export async function applyVerifiedPaymentEvent(event: VerifiedPaymentEvent) {
       if (cart) {
         for (const item of payment.order.items) {
           if (item.variantId) {
-            await transaction.cartItem.deleteMany({
-              where: { cartId: cart.id, variantId: item.variantId, quantity: item.quantity },
+            const current = await transaction.cartItem.findUnique({
+              where: { cartId_variantId: { cartId: cart.id, variantId: item.variantId } },
+              select: { quantity: true },
             });
+            if (!current) continue;
+            if (current.quantity <= item.quantity) {
+              await transaction.cartItem.deleteMany({ where: { cartId: cart.id, variantId: item.variantId } });
+            } else {
+              await transaction.cartItem.updateMany({
+                where: { cartId: cart.id, variantId: item.variantId },
+                data: { quantity: { decrement: item.quantity } },
+              });
+            }
           }
         }
       }

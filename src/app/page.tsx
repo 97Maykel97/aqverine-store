@@ -1,10 +1,13 @@
 import Image, { getImageProps } from "next/image";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { listStorefrontProducts } from "@/features/catalog/api/storefront-service";
 import { categories } from "@/features/catalog/model/mock-products";
 import { ProductCard } from "@/features/catalog/ui/ProductCard";
+import { getPublishedStorefrontContent } from "@/features/storefront/api/storefront-content-service";
+import type { StorefrontContent } from "@/shared/model/storefront-content";
 
 import styles from "./page.module.scss";
 
@@ -27,6 +30,16 @@ const { props: mobileHeroProps } = getImageProps({
 });
 
 export default function HomePage() {
+  return <Suspense fallback={<div aria-hidden="true" className={styles.homePlaceholder}><div className={styles.placeholderMedia} /><div className={styles.placeholderCopy}><span>ТВОЙ ГОРОД<br />ТВОИ ПРАВИЛА</span></div></div>}><DynamicHome /></Suspense>;
+}
+
+async function DynamicHome() {
+  await connection();
+  const content = await getPublishedStorefrontContent();
+  return <HomeSections content={content} />;
+}
+
+function HomeSections({ content }: { content: StorefrontContent }) {
   return (
     <>
       <section className={styles.hero} aria-labelledby="hero-title">
@@ -37,12 +50,12 @@ export default function HomePage() {
           </picture>
         </div>
         <div className={styles.heroContent}>
-          <h1 id="hero-title">Твой город{" "}<br />твои{" "}<br />правила</h1>
-          <p>Одежда для каждого твоего движения.</p>
+          <h1 id="hero-title">{content.heroTitle}</h1>
+          <p>{content.heroSubtitle}</p>
           <Link className={styles.heroCta} href="/catalog">
-            Смотреть коллекцию <span aria-hidden="true">↗</span>
+            {content.heroButton} <span aria-hidden="true">↗</span>
           </Link>
-          <span className={styles.heroBottom}>ОДЕЖДА ДЛЯ ЖИЗНИ В ДВИЖЕНИИ</span>
+          <span className={styles.heroBottom}>{content.heroCaption}</span>
         </div>
       </section>
 
@@ -60,7 +73,7 @@ export default function HomePage() {
         <div className={styles.sectionHeader}>
           <div>
             <span className={styles.sectionNumber}>КОЛЛЕКЦИЯ</span>
-            <h2 id="featured-title">ВЫБИРАЮТ СЕЙЧАС</h2>
+            <h2 id="featured-title">{content.featuredTitle}</h2>
           </div>
           <Link href="/catalog">Смотреть всё <span aria-hidden="true">↗</span></Link>
         </div>
@@ -90,9 +103,9 @@ export default function HomePage() {
           />
         </div>
         <div className={styles.campaignContent}>
-          <h2 id="campaign-title">Больше{" "}<br />чем стиль</h2>
-          <p>Вещи, которые подстраиваются под твой ритм, а не наоборот.</p>
-          <Link href="/catalog">Открыть весь каталог <span aria-hidden="true">↗</span></Link>
+          <h2 id="campaign-title">{content.campaignTitle}</h2>
+          <p>{content.campaignSubtitle}</p>
+          <Link href="/catalog">{content.campaignButton} <span aria-hidden="true">↗</span></Link>
         </div>
       </section>
     </>

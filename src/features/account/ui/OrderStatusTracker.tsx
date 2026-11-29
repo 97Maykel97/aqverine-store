@@ -7,9 +7,10 @@ type ActiveStatus = Exclude<OrderSummary["status"], "CANCELLED" | "REFUNDED">;
 
 const steps: { status: ActiveStatus; label: string }[] = [
   { status: "PENDING_PAYMENT", label: "Ожидает оплаты" },
-  { status: "PAID", label: "Оплачен" },
-  { status: "PROCESSING", label: "Готовим заказ" },
-  { status: "COMPLETED", label: "Завершён" },
+  { status: "PAID", label: "В обработке" },
+  { status: "PROCESSING", label: "Собираем заказ" },
+  { status: "READY_FOR_PICKUP", label: "Готов к выдаче" },
+  { status: "COMPLETED", label: "Выдан" },
 ];
 
 export function OrderStatusTracker({ order }: { order: OrderSummary }) {
@@ -20,8 +21,8 @@ export function OrderStatusTracker({ order }: { order: OrderSummary }) {
       <div className={`${styles.exception} ${refunded ? styles.refunded : styles.cancelled}`} role="status">
         <span className={styles.exceptionIcon} aria-hidden="true">{refunded ? "↶" : "×"}</span>
         <div>
-          <strong>{refunded ? "По заказу оформлен возврат" : order.paymentStatus === "FAILED" ? "Оплата не прошла" : "Заказ отменён"}</strong>
-          <p>{refunded ? "Статус возврата можно уточнить у поддержки." : "Если товары ещё доступны, оплату можно попробовать снова."}</p>
+          <strong>{refunded ? "Возврат подтверждён" : order.paymentStatus === "FAILED" ? "Оплата не прошла" : "Заказ отменён"}</strong>
+          <p>{refunded ? "Возврат подтверждён платёжным провайдером." : order.paymentStatus === "PAID" ? "Оплата была подтверждена. Возврат пока не подтверждён провайдером." : "Если товары ещё доступны, оплату можно попробовать снова."}</p>
         </div>
       </div>
     );

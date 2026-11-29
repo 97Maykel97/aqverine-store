@@ -129,7 +129,7 @@ function LoginForm() {
   };
 
   return (
-    <form className={styles.form} noValidate onSubmit={handleSubmit(onSubmit)}>
+    <form className={styles.form} method="post" noValidate onSubmit={handleSubmit(onSubmit)}>
       <label htmlFor="login-email">Электронная почта</label>
       <input aria-invalid={Boolean(errors.email)} autoComplete="email" id="login-email" placeholder="you@example.com" type="email" {...register("email")} />
       {errors.email ? <span className={styles.error} role="alert">{errors.email.message}</span> : null}
@@ -163,7 +163,7 @@ function RegistrationForm() {
   };
 
   return (
-    <form className={styles.form} noValidate onSubmit={handleSubmit(onSubmit)}>
+    <form className={styles.form} method="post" noValidate onSubmit={handleSubmit(onSubmit)}>
       <label htmlFor="register-name">Имя</label>
       <input aria-invalid={Boolean(errors.name)} autoComplete="name" id="register-name" placeholder="Ваше имя" {...register("name")} />
       {errors.name ? <span className={styles.error} role="alert">{errors.name.message}</span> : null}
@@ -203,7 +203,7 @@ function ResetForm() {
   };
 
   return (
-    <form className={styles.form} noValidate onSubmit={handleSubmit(onSubmit)}>
+    <form className={styles.form} method="post" noValidate onSubmit={handleSubmit(onSubmit)}>
       <label htmlFor="reset-email">Электронная почта</label>
       <input aria-invalid={Boolean(errors.email)} autoComplete="email" id="reset-email" placeholder="you@example.com" type="email" {...register("email")} />
       {errors.email ? <span className={styles.error} role="alert">{errors.email.message}</span> : null}

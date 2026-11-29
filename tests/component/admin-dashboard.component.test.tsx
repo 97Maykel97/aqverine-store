@@ -39,8 +39,8 @@ describe("admin dashboard", () => {
     expect(await screen.findByText("Товаров пока нет. Создай первый черновик выше.")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: /Заказы/ }));
     expect(await screen.findByText("City shirt · Black / M × 1")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Взять в работу/ }));
-    await waitFor(() => expect(screen.getByRole("heading", { name: "В работе" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: /Начать сборку/ }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Собираем заказ" })).toBeTruthy());
     expect(request).toHaveBeenCalledWith(
       "/api/admin/orders/93ec5a62-a215-4bcb-af8c-bc6e42469582",
       expect.objectContaining({ method: "PATCH", body: JSON.stringify({ status: "PROCESSING" }) }),

@@ -1,0 +1,31 @@
+.sidebar { position: sticky; top: 0; display: flex; flex-direction: column; width: 228px; height: 100dvh; padding: 2rem .6rem 1.4rem; background: #171717; color: #fff; }
+.brand { align-self: flex-start; margin: 0 1.15rem 3.2rem; color: #fff; font-size: 1.65rem; font-weight: 1000; letter-spacing: -.075em; line-height: 1; text-decoration: none; }
+.navigation { display: grid; gap: .45rem; }
+.navigation button { display: flex; align-items: center; gap: .8rem; min-width: 0; min-height: 52px; padding: .8rem 1rem; border: 0; border-radius: 9px; background: transparent; color: #eee; font: inherit; font-size: .94rem; font-weight: 700; text-align: left; cursor: pointer; transition: background .18s ease, color .18s ease; }
+.navigation svg { flex: 0 0 auto; }
+.navigation button:hover { background: #303030; }
+.navigation button.active, .navigation button.active:hover { background: #ff5b3d; color: #171717; }
+.navigation button:focus-visible, .account:focus-visible, .brand:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.account { display: flex; justify-content: space-between; gap: .5rem; margin: auto 1.15rem 0; padding-top: 1rem; border-top: 1px solid #555; color: #eee; font-size: .83rem; font-weight: 700; text-decoration: none; }
+.account:hover { color: #ffad9e; }
+@media (max-width: 980px) {
+  .sidebar { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem; width: 100%; height: auto; padding: 1.05rem clamp(1rem, 3vw, 1.5rem); }
+  .brand { margin: 0; font-size: 1.4rem; }
+  .account { align-self: center; margin: 0; padding: 0; border: 0; white-space: nowrap; }
+  .navigation { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
+  .navigation button { justify-content: center; min-height: 48px; padding: .6rem .5rem; border: 1px solid #555; font-size: .84rem; }
+  .navigation button.active { border-color: #ff5b3d; }
+}
+
+@media (max-width: 600px) {
+  .sidebar { gap: .8rem; }
+  .brand { font-size: 1.3rem; }
+  .account { font-size: .72rem; }
+  .navigation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .navigation button { justify-content: flex-start; min-height: 46px; padding: .6rem .75rem; }
+}
+
+@media (max-width: 360px) {
+  .navigation button { gap: .5rem; font-size: .8rem; }
+  .account { font-size: .66rem; }
+}

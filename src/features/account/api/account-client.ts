@@ -4,6 +4,7 @@ import {
   accountProfileSchema,
 } from "@/features/account/model/account-contracts";
 import type { ProfileFormFields } from "@/features/account/model/profile-form";
+import type { OrderHistoryFilters } from "@/shared/lib/order-history";
 
 async function readJson(response: Response): Promise<unknown> {
   if (response.status === 401) throw new Error("SESSION_EXPIRED");
@@ -44,8 +45,12 @@ export async function requestAccountEmailChange(email: string): Promise<void> {
   await readJson(response);
 }
 
-export async function fetchAccountOrders(page: number) {
-  const response = await fetch(`/api/account/orders?page=${page}&limit=10`, {
+export async function fetchAccountOrders(page: number, filters: OrderHistoryFilters = { sort: "newest" }) {
+  const params = new URLSearchParams({ page: String(page), limit: "10" });
+  if (filters.from) params.set("from", filters.from);
+  if (filters.to) params.set("to", filters.to);
+  if (filters.sort === "oldest") params.set("sort", "oldest");
+  const response = await fetch(`/api/account/orders?${params}`, {
     credentials: "same-origin", cache: "no-store",
   });
   return accountOrdersSchema.parse(await readJson(response));
@@ -56,4 +61,12 @@ export async function fetchAccountOrder(orderId: string) {
     credentials: "same-origin", cache: "no-store",
   });
   return accountOrderDetailSchema.parse(await readJson(response));
+}
+
+export async function cancelAccountOrder(orderId: string) {
+  const response = await fetch(`/api/account/orders/${encodeURIComponent(orderId)}`, {
+    method: "DELETE", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}",
+  });
+  if (response.status === 409) throw new Error("ORDER_CHANGED");
+  await readJson(response);
 }

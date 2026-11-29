@@ -3,6 +3,8 @@ import { OrderStatus, Prisma, ProductStatus } from "@/generated/prisma/client";
 import type { AdminProductCreateInput, AdminProductUpdateInput, AdminVariantCreateInput, AdminVariantUpdateInput } from "@/features/admin/model/admin-input";
 import { cleanupProductStorageImages, isProductStorageAvailable } from "@/features/admin/api/admin-storage";
 import { getPrisma } from "@/shared/lib/prisma";
+import { orderHistoryWhere } from "@/shared/lib/order-history";
+import type { OrderHistoryFilters } from "@/shared/lib/order-history";
 
 export class AdminDomainError extends Error {
   constructor(readonly code: "NOT_FOUND" | "PUBLISH_REQUIREMENTS" | "INVALID_TRANSITION" | "DELETE_REQUIRES_DRAFT" | "PRODUCT_IN_USE" | "STORAGE_UNAVAILABLE") {
@@ -21,13 +23,40 @@ const productSelect = {
   } },
 } satisfies Prisma.ProductSelect;
 
-export async function listAdminProducts(page: number, limit: number) {
+export interface AdminProductFilters {
+  query?: string;
+  status?: ProductStatus;
+}
+
+export async function listAdminProducts(page: number, limit: number, filters: AdminProductFilters = {}) {
   const prisma = getPrisma();
+  const where: Prisma.ProductWhereInput = {
+    ...(filters.status ? { status: filters.status } : {}),
+    ...(filters.query ? { OR: [
+      { name: { contains: filters.query, mode: "insensitive" } },
+      { slug: { contains: filters.query, mode: "insensitive" } },
+      { variants: { some: { sku: { contains: filters.query, mode: "insensitive" } } } },
+    ] } : {}),
+  };
   const [items, total] = await prisma.$transaction([
-    prisma.product.findMany({ orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * limit, take: limit, select: productSelect }),
-    prisma.product.count(),
+    prisma.product.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * limit, take: limit, select: productSelect }),
+    prisma.product.count({ where }),
   ]);
   return { items, page, limit, total };
+}
+
+export async function getAdminOverview() {
+  const prisma = getPrisma();
+  const [products, published, drafts, archived, orders, paidOrders, processingOrders] = await prisma.$transaction([
+    prisma.product.count(),
+    prisma.product.count({ where: { status: ProductStatus.PUBLISHED } }),
+    prisma.product.count({ where: { status: ProductStatus.DRAFT } }),
+    prisma.product.count({ where: { status: ProductStatus.ARCHIVED } }),
+    prisma.order.count(),
+    prisma.order.count({ where: { status: OrderStatus.PAID } }),
+    prisma.order.count({ where: { status: { in: [OrderStatus.PROCESSING, OrderStatus.READY_FOR_PICKUP] } } }),
+  ]);
+  return { products, published, drafts, archived, orders, paidOrders, processingOrders };
 }
 
 export async function createAdminProduct(input: AdminProductCreateInput) {
@@ -143,25 +172,35 @@ export async function updateAdminVariant(variantId: string, input: AdminVariantU
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
-export async function listAdminOrders(page: number, limit: number) {
+export type AdminOrderFilters = { number?: number; status?: OrderStatus } & Partial<OrderHistoryFilters>;
+
+export async function listAdminOrders(page: number, limit: number, filters: AdminOrderFilters = {}) {
   const prisma = getPrisma();
+  const where: Prisma.OrderWhereInput = {
+    ...(filters.number === undefined ? {} : { number: filters.number }),
+    ...(filters.status === undefined ? {} : { status: filters.status }),
+    ...orderHistoryWhere(filters),
+  };
+  const direction = filters.sort === "oldest" ? "asc" as const : "desc" as const;
   const [items, total] = await prisma.$transaction([
     prisma.order.findMany({
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * limit, take: limit,
+      where,
+      orderBy: [{ createdAt: direction }, { id: direction }], skip: (page - 1) * limit, take: limit,
       select: {
-        id: true, number: true, status: true, totalMinor: true, currency: true, createdAt: true,
+        id: true, number: true, status: true, totalMinor: true, currency: true, createdAt: true, cancelReason: true,
         contactName: true, contactEmail: true, contactPhone: true,
         items: { select: { productName: true, color: true, size: true, quantity: true } },
         payments: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true } },
       },
     }),
-    prisma.order.count(),
+    prisma.order.count({ where }),
   ]);
   return { items, page, limit, total };
 }
 
-export async function advanceAdminOrder(orderId: string, next: "PROCESSING" | "COMPLETED") {
-  const expected = next === OrderStatus.PROCESSING ? OrderStatus.PAID : OrderStatus.PROCESSING;
+export async function advanceAdminOrder(orderId: string, next: "PROCESSING" | "READY_FOR_PICKUP" | "COMPLETED") {
+  const expected = next === OrderStatus.PROCESSING ? OrderStatus.PAID :
+    next === OrderStatus.READY_FOR_PICKUP ? OrderStatus.PROCESSING : OrderStatus.READY_FOR_PICKUP;
   const result = await getPrisma().order.updateMany({ where: { id: orderId, status: expected }, data: { status: next } });
   if (!result.count) throw new AdminDomainError("INVALID_TRANSITION");
   return { id: orderId, status: next };

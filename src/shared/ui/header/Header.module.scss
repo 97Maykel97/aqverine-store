@@ -1,4 +1,12 @@
 .header { position: relative; z-index: 30; background: var(--color-surface); }
+.accountHeader { background: #171717; color: #fff; }
+.accountHeader .announcement { display: none; }
+.accountHeader .logo { font-family: Georgia, 'Times New Roman', serif; font-size: 1.9rem; font-weight: 400; letter-spacing: .16em; }
+.accountHeader .navigation a, .accountHeader .iconButton { color: #fff; }
+.accountHeader .iconButton:hover { background: #303030; }
+.accountHeader .cart span { color: #171717; }
+.accountHeader .accountSearch { display: flex; justify-content: flex-start; gap: .65rem; width: clamp(10rem, 19vw, 16rem); border-bottom: 1px solid #969696; }
+.accountSearchLabel { color: #a9a9a9; font-size: .8rem; white-space: nowrap; }
 .announcement { display: flex; align-items: center; justify-content: center; gap: .7rem; min-height: 30px; background: var(--color-accent); color: var(--color-ink); font-size: .7rem; font-weight: 800; letter-spacing: .04em; }
 .announcement span { font-size: 1rem; line-height: 0; }
 .inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; max-width: var(--page-width); min-height: 70px; margin: 0 auto; padding: 0 var(--page-padding); }
@@ -68,5 +76,10 @@
   .menuCampaign { min-height: 230px; max-height: 32vh; }
   .menuCampaign > span { font-size: clamp(1.5rem, 6vw, 2.1rem); }
 }
+@media (min-width: 741px) and (max-width: 900px) {
+  .accountHeader .inner { grid-template-columns: minmax(0, 1fr) auto; }
+  .accountHeader .navigation { display: none; }
+}
 @media (max-width: 350px) { .logo { font-size: 1.12rem; } .iconButton { width: 36px; } }
+@media (max-width: 740px) { .accountHeader .logo { font-size: clamp(1.25rem, 5vw, 1.5rem); letter-spacing: .085em; } .accountHeader .accountSearch { width: 40px; border-bottom: 0; } .accountSearchLabel { display: none; } }
 @media (prefers-reduced-motion: reduce) { .panel, .menuCampaign img { animation: none; transition: none; } }

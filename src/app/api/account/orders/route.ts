@@ -10,7 +10,9 @@ export async function GET(request: NextRequest) {
   const context = await getAccountRequestContext(request);
   if (!context.ok) return context.response;
   try {
-    return context.finish(accountJson(await listAccountOrders(context.userId, query.page, query.limit)));
+    return context.finish(accountJson(await listAccountOrders(context.userId, query.page, query.limit, {
+      from: query.from, to: query.to, sort: query.sort,
+    })));
   } catch {
     return context.finish(accountErrorResponse());
   }

@@ -2,16 +2,17 @@
 
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 
 import { RetryPaymentButton } from "@/features/payments/ui/RetryPaymentButton";
+import { CART_REFRESH_EVENT } from "@/shared/constants/cart-events";
 
 import styles from "./PaymentResultPreview.module.scss";
 
 const orderStatusSchema = z.object({
   number: z.number().int().positive(),
-  status: z.enum(["PENDING_PAYMENT", "PAID", "PROCESSING", "COMPLETED", "CANCELLED", "REFUNDED"]),
+  status: z.enum(["PENDING_PAYMENT", "PAID", "PROCESSING", "READY_FOR_PICKUP", "COMPLETED", "CANCELLED", "REFUNDED"]),
   paymentStatus: z.enum(["PENDING", "PAID", "FAILED", "CANCELLED", "REFUNDED"]).nullable(),
 });
 
@@ -40,21 +41,24 @@ function PaymentResultContent({ orderId }: { orderId: string }) {
     refetchInterval: (current) => current.state.data?.status === "PENDING_PAYMENT" ? 4000 : false,
   });
   const status = query.data;
-  const paid = status && ["PAID", "PROCESSING", "COMPLETED"].includes(status.status) && status.paymentStatus === "PAID";
+  const paid = status && ["PAID", "PROCESSING", "READY_FOR_PICKUP", "COMPLETED"].includes(status.status) && status.paymentStatus === "PAID";
+  useEffect(() => {
+    if (paid) window.dispatchEvent(new Event(CART_REFRESH_EVENT));
+  }, [paid]);
   const cancelled = status?.status === "CANCELLED";
   const refunded = status?.status === "REFUNDED";
   const canRetry = status?.status === "CANCELLED" &&
     (status.paymentStatus === "CANCELLED" || status.paymentStatus === "FAILED");
   const title = paid ? "ОПЛАТА ПОДТВЕРЖДЕНА."
     : refunded ? "ВОЗВРАТ ОФОРМЛЕН."
-      : cancelled ? "ЗАКАЗ НЕ ОПЛАЧЕН."
+      : cancelled ? status?.paymentStatus === "PAID" ? "ЗАКАЗ ОТМЕНЁН." : "ЗАКАЗ НЕ ОПЛАЧЕН."
       : query.error?.message === "UNAUTHORIZED" ? "ВОЙДИ В АККАУНТ."
         : query.isError ? "СТАТУС НЕДОСТУПЕН."
           : "ПРОВЕРЯЕМ ОПЛАТУ.";
   const description = paid
     ? `Заказ ${status.number} оплачен. Подтверждение получено от платёжного провайдера.`
     : refunded ? `По заказу ${status.number} оформлен возврат.`
-      : cancelled ? `Заказ ${status.number} не ожидает оплаты. Можно повторить оплату, если товары ещё доступны.`
+      : cancelled ? status.paymentStatus === "PAID" ? `Заказ ${status.number} отменён. Возврат оплаты пока не подтверждён провайдером.` : `Заказ ${status.number} не ожидает оплаты. Можно повторить оплату, если товары ещё доступны.`
       : query.error?.message === "UNAUTHORIZED"
         ? "Статус заказа доступен только в аккаунте, с которого он был оформлен."
         : query.isError

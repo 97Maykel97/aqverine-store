@@ -1,5 +1,7 @@
 import { getPrisma } from "@/shared/lib/prisma";
 import type { ProfileUpdateInput } from "@/features/account/model/account-input";
+import { defaultOrderHistoryFilters, orderHistoryWhere } from "@/shared/lib/order-history";
+import type { OrderHistoryFilters } from "@/shared/lib/order-history";
 
 export async function getAccountProfile(userId: string, email: string) {
   const profile = await getPrisma().profile.findUnique({
@@ -23,6 +25,7 @@ const orderSelect = {
   id: true,
   number: true,
   status: true,
+  cancelReason: true,
   totalMinor: true,
   currency: true,
   createdAt: true,
@@ -36,23 +39,26 @@ const orderSelect = {
   },
 };
 
-export async function listAccountOrders(userId: string, page: number, limit: number) {
+export async function listAccountOrders(userId: string, page: number, limit: number, filters: OrderHistoryFilters = defaultOrderHistoryFilters) {
   const prisma = getPrisma();
+  const where = { userId, ...orderHistoryWhere(filters) };
+  const direction = filters.sort === "oldest" ? "asc" as const : "desc" as const;
   const [orders, total] = await prisma.$transaction([
     prisma.order.findMany({
-      where: { userId },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      where,
+      orderBy: [{ createdAt: direction }, { id: direction }],
       skip: (page - 1) * limit,
       take: limit,
       select: orderSelect,
     }),
-    prisma.order.count({ where: { userId } }),
+    prisma.order.count({ where }),
   ]);
   return {
     items: orders.map((order) => ({
       id: order.id,
       number: order.number,
       status: order.status,
+      cancelReason: order.cancelReason,
       paymentStatus: order.payments[0]?.status ?? null,
       totalMinor: order.totalMinor,
       currency: order.currency,
@@ -84,6 +90,7 @@ export async function getAccountOrder(userId: string, orderId: string) {
     id: order.id,
     number: order.number,
     status: order.status,
+    cancelReason: order.cancelReason,
     paymentStatus: order.payments[0]?.status ?? null,
     subtotalMinor: order.subtotalMinor,
     totalMinor: order.totalMinor,

@@ -50,7 +50,7 @@ export const adminVariantUpdateSchema = z.object({
 }).strict().refine((value) => Object.keys(value).length > 0);
 
 export const adminOrderStatusSchema = z.object({
-  status: z.enum(["PROCESSING", "COMPLETED"]),
+  status: z.enum(["PROCESSING", "READY_FOR_PICKUP", "COMPLETED"]),
 }).strict();
 
 export type AdminProductCreateInput = z.infer<typeof adminProductCreateSchema>;

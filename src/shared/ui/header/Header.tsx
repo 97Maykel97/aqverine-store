@@ -2,12 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { useCart } from "@/features/cart/ui/CartProvider";
 import { searchProducts } from "@/features/catalog/model/catalog-discovery";
 import { categories, formatPrice } from "@/features/catalog/model/mock-products";
+import { defaultStorefrontContent, storefrontContentSchema } from "@/shared/model/storefront-content";
 
 import styles from "./Header.module.scss";
 
@@ -16,12 +17,23 @@ type Panel = "search" | "menu" | null;
 export function Header() {
   const { count, openCart, catalogProducts } = useCart();
   const router = useRouter();
+  const isAccountPage = usePathname()?.startsWith("/account") ?? false;
   const [panel, setPanel] = useState<Panel>(null);
   const [query, setQuery] = useState("");
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
+  const [announcement, setAnnouncement] = useState(defaultStorefrontContent.announcement);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const results = searchProducts(catalogProducts, query).slice(0, 4);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/storefront/content", { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => response.ok ? storefrontContentSchema.parse(await response.json()) : null)
+      .then((content) => { if (content) setAnnouncement(content.announcement); })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -55,13 +67,13 @@ export function Header() {
   }
 
   return (
-    <header className={styles.header}>
-      <Link className={styles.announcement} href="/catalog">Новая коллекция уже здесь <span aria-hidden="true">↗</span></Link>
+    <header className={`${styles.header} ${isAccountPage ? styles.accountHeader : ""}`}>
+      <Link className={styles.announcement} href="/catalog">{announcement} <span aria-hidden="true">↗</span></Link>
       <div className={styles.inner}>
         <Link className={styles.logo} href="/" aria-label="AQVERINE — на главную">AQVERINE</Link>
         <nav className={styles.navigation} aria-label="Основная навигация"><Link href="/catalog">Каталог</Link><Link href="/#about">О бренде</Link></nav>
         <div className={styles.actions}>
-          <button aria-label="Поиск товаров" className={styles.iconButton} onClick={() => { setActiveSuggestion(-1); setPanel("search"); }} type="button"><SearchIcon /></button>
+          <button aria-label="Поиск товаров" className={`${styles.iconButton} ${isAccountPage ? styles.accountSearch : ""}`} onClick={() => { setActiveSuggestion(-1); setPanel("search"); }} type="button"><SearchIcon />{isAccountPage ? <span aria-hidden="true" className={styles.accountSearchLabel}>Поиск по каталогу</span> : null}</button>
           <Link aria-label="Личный кабинет" className={styles.iconButton} href="/account" title="Личный кабинет"><AccountIcon /></Link>
           <button aria-label={`Открыть корзину, товаров: ${count}`} className={`${styles.iconButton} ${styles.cart}`} onClick={() => { closePanel(); openCart(); }} type="button"><BagIcon /><span>{count}</span></button>
           <button aria-label="Открыть меню" className={styles.iconButton} onClick={() => setPanel("menu")} type="button"><MenuIcon /></button>
