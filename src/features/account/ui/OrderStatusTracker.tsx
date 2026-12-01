@@ -21,8 +21,8 @@ export function OrderStatusTracker({ order }: { order: OrderSummary }) {
       <div className={`${styles.exception} ${refunded ? styles.refunded : styles.cancelled}`} role="status">
         <span className={styles.exceptionIcon} aria-hidden="true">{refunded ? "↶" : "×"}</span>
         <div>
-          <strong>{refunded ? "Возврат подтверждён" : order.paymentStatus === "FAILED" ? "Оплата не прошла" : "Заказ отменён"}</strong>
-          <p>{refunded ? "Возврат подтверждён платёжным провайдером." : order.paymentStatus === "PAID" ? "Оплата была подтверждена. Возврат пока не подтверждён провайдером." : "Если товары ещё доступны, оплату можно попробовать снова."}</p>
+          <strong>{order.paymentProvider === "demo" ? "Демо-заказ отменён" : refunded ? "Возврат подтверждён" : order.paymentStatus === "FAILED" ? "Оплата не прошла" : "Заказ отменён"}</strong>
+          <p>{order.paymentProvider === "demo" ? "Деньги не списывались." : refunded ? "Возврат подтверждён платёжным провайдером." : order.paymentStatus === "PAID" ? "Оплата была подтверждена. Возврат пока не подтверждён провайдером." : "Если товары ещё доступны, оплату можно попробовать снова."}</p>
         </div>
       </div>
     );
@@ -39,7 +39,7 @@ export function OrderStatusTracker({ order }: { order: OrderSummary }) {
           key={status}
         >
           <span className={styles.marker} aria-hidden="true">{index < currentIndex ? "✓" : String(index + 1).padStart(2, "0")}</span>
-          <span className={styles.label}>{label}</span>
+          <span className={styles.label}>{order.paymentProvider === "demo" && status === "PENDING_PAYMENT" ? "Ждёт подтверждения" : label}</span>
         </li>
       ))}
     </ol>

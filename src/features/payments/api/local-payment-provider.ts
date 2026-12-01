@@ -40,12 +40,16 @@ function validDigest(expected: string, supplied: string): boolean {
 }
 
 export class LocalPaymentProvider implements PaymentProvider {
-  readonly name = "local" as const;
+  readonly name: "local" | "demo";
 
-  constructor(private readonly secret: string, private readonly appOrigin: string) {
-    if (secret.length < 32 || !["localhost", "127.0.0.1"].includes(new URL(appOrigin).hostname)) {
+  constructor(private readonly secret: string, private readonly appOrigin: string, mode: "local" | "demo" = "local") {
+    const origin = new URL(appOrigin);
+    const localHost = ["localhost", "127.0.0.1"].includes(origin.hostname);
+    if (secret.length < 32 || (mode === "local" && !localHost) ||
+      (mode === "demo" && origin.protocol !== "https:" && !localHost)) {
       throw new Error("Local payment configuration is invalid");
     }
+    this.name = mode;
   }
 
   async createPayment(input: CreatePaymentInput) {
@@ -96,8 +100,8 @@ export class LocalPaymentProvider implements PaymentProvider {
     const session = this.readSession(token);
     if (!session) throw new Error("Invalid local payment session");
     const rawBody = JSON.stringify(eventSchema.parse({
-      eventId: `local:${session.paymentId}:${outcome}`,
-      eventType: `local.payment.${outcome}`,
+      eventId: `${this.name}:${session.paymentId}:${outcome}`,
+      eventType: `${this.name}.payment.${outcome}`,
       paymentId: session.paymentId,
       providerPaymentId: token,
       amountMinor: session.amountMinor,
@@ -132,8 +136,10 @@ export class LocalPaymentProvider implements PaymentProvider {
   }
 
   private url(token: string) {
-    const url = new URL("/payment/demo", this.appOrigin);
-    url.searchParams.set("session", token);
+    const session = this.readSession(token);
+    if (!session) throw new Error("Invalid local payment session");
+    const url = new URL(this.name === "demo" ? "/payment/pending" : "/payment/demo", this.appOrigin);
+    url.searchParams.set(this.name === "demo" ? "order" : "session", this.name === "demo" ? session.orderId : token);
     return url.toString();
   }
 }

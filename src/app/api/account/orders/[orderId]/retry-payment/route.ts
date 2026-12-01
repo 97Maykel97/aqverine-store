@@ -24,6 +24,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   const provider = getPaymentProvider();
   if (!provider) return context.finish(accountJson({ message: "Оплата пока недоступна." }, 503));
+  if (provider.name === "demo") {
+    return context.finish(accountJson({ message: "Для повторного демо-заказа вернитесь в корзину и оформите новый заказ." }, 409));
+  }
   if (provider.name === "local" && context.role === UserRole.USER) {
     return context.finish(accountJson({ message: "Оплата пока недоступна." }, 503));
   }

@@ -66,6 +66,7 @@
   .intro { display: block; }
   .intro p { margin-top: 1.4rem; }
   .columns { display: flex; flex-direction: column-reverse; gap: 3rem; }
+  .guestColumns { flex-direction: column; }
   .mainColumn, .summary { width: 100%; }
   .summary { position: static; }
   .items { max-height: none; }

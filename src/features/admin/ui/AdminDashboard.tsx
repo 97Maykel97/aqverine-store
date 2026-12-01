@@ -37,7 +37,7 @@ const orderSchema = z.object({
   cancelReason: z.string().nullable().optional(),
   totalMinor: z.number(), createdAt: z.string(), contactName: z.string(), contactEmail: z.string(), contactPhone: z.string(),
   items: z.array(z.object({ productName: z.string(), color: z.string(), size: z.string(), quantity: z.number() })),
-  payments: z.array(z.object({ status: z.string() })),
+  payments: z.array(z.object({ status: z.string(), provider: z.string().optional() })),
 });
 const ordersSchema = z.object({ items: z.array(orderSchema), total: z.number(), page: z.number() });
 const overviewSchema = z.object({
@@ -509,27 +509,41 @@ function OrderCard({ order, action }: { order: AdminOrder; action: ReturnType<ty
   const [cancelError, setCancelError] = useState("");
   const accepted = order.status === "PROCESSING" || order.status === "READY_FOR_PICKUP";
   const paymentLabels: Record<string, string> = { PENDING: "Ожидается", PAID: "Оплачен", FAILED: "Ошибка", CANCELLED: "Отменён", REFUNDED: "Возврат" };
+  const demo = order.payments[0]?.provider === "demo";
+  const demoPending = demo && order.status === "PENDING_PAYMENT" && order.payments[0]?.status === "PENDING";
   const step = order.status === "PAID" ? 1 : order.status === "PROCESSING" ? 2 :
     order.status === "READY_FOR_PICKUP" ? 3 : order.status === "COMPLETED" ? 4 : 0;
   return <article className={styles.orderCard}>
-    <div className={styles.orderTop}><div><span className={styles.eyebrow}>ЗАКАЗ #{order.number} · {new Date(order.createdAt).toLocaleDateString("ru-RU")}</span><h3>{orderLabels[order.status]}</h3></div><strong>{formatPrice(order.totalMinor)}</strong></div>
+    <div className={styles.orderTop}><div><span className={styles.eyebrow}>ЗАКАЗ #{order.number} · {new Date(order.createdAt).toLocaleDateString("ru-RU")}</span><h3>{demoPending ? "Ожидает подтверждения" : orderLabels[order.status]}</h3></div><strong>{formatPrice(order.totalMinor)}</strong></div>
     <div className={styles.orderProgress} aria-label="Этапы заказа">
       {["В обработке", "Собираем заказ", "Готов к выдаче", "Выдан"].map((label, index) => <span className={index < step ? styles.orderStepDone : ""} key={label}>{label}</span>)}
     </div>
     <div className={styles.orderDetails}>
       <div><span className={styles.orderDetailLabel}>ПОКУПАТЕЛЬ</span><strong>{order.contactName}</strong><span>{order.contactEmail}</span><span>{order.contactPhone}</span></div>
       <div><span className={styles.orderDetailLabel}>СОСТАВ ЗАКАЗА</span><ul>{order.items.map((item, index) => <li key={`${item.productName}-${index}`}>{item.productName} · {item.color} / {item.size} × {item.quantity}</li>)}</ul></div>
-      <div><span className={styles.orderDetailLabel}>ОПЛАТА</span><strong>{paymentLabels[order.payments[0]?.status ?? ""] ?? "Нет данных"}</strong><span>Статус подтверждает платёжный webhook</span></div>
+      <div><span className={styles.orderDetailLabel}>{demo ? "ДЕМО-ЗАКАЗ" : "ОПЛАТА"}</span><strong>{demo ? order.payments[0]?.status === "PAID" ? "Подтверждён администратором" : demoPending ? "Ожидает решения" : "Отклонён" : paymentLabels[order.payments[0]?.status ?? ""] ?? "Нет данных"}</strong><span>{demo ? "Деньги не списываются. Решение проводится через подписанный webhook." : "Статус подтверждает платёжный webhook"}</span></div>
     </div>
-    {order.status === "CANCELLED" && order.payments[0]?.status === "PAID" ? <p className={styles.refundNotice}>Оплата подтверждена. Возврат ещё не подтверждён провайдером.</p> : null}
+    {order.status === "CANCELLED" && order.payments[0]?.status === "PAID" && !demo ? <p className={styles.refundNotice}>Оплата подтверждена. Возврат ещё не подтверждён провайдером.</p> : null}
     {order.cancelReason ? <p className={styles.refundNotice}>Причина отмены: {order.cancelReason}</p> : null}
+    {demoPending ? <div className={styles.orderActions}>
+      <button className={styles.primaryButton} disabled={action.isPending} onClick={() => {
+        if (window.confirm(`Подтвердить демо-заказ №${order.number}? Деньги не списывались.`)) {
+          action.mutate({ path: `/api/admin/orders/${order.id}/demo-payment`, method: "POST", body: { outcome: "paid" } });
+        }
+      }} type="button">Подтвердить заказ ↗</button>
+      <button className={styles.cancelButton} disabled={action.isPending} onClick={() => {
+        if (window.confirm(`Отклонить демо-заказ №${order.number}? Остаток будет возвращён.`)) {
+          action.mutate({ path: `/api/admin/orders/${order.id}/demo-payment`, method: "POST", body: { outcome: "failed" } });
+        }
+      }} type="button">Отклонить</button>
+    </div> : null}
     {order.status === "PAID" || accepted ? <div className={styles.orderActions}>
       {!cancelOpen ? <button className={styles.primaryButton} disabled={action.isPending} onClick={() => action.mutate({ path: `/api/admin/orders/${order.id}`, method: "PATCH", body: { status: order.status === "PAID" ? "PROCESSING" : order.status === "PROCESSING" ? "READY_FOR_PICKUP" : "COMPLETED" } })} type="button">{order.status === "PAID" ? "Начать сборку · принять заказ ↗" : order.status === "PROCESSING" ? "Готов к выдаче ↗" : "Отметить выданным ↗"}</button> : null}
       <button className={styles.cancelButton} disabled={action.isPending} onClick={() => { setCancelOpen((value) => !value); setCancelError(""); }} type="button">{cancelOpen ? "Закрыть отмену" : "Отменить заказ"}</button>
     </div> : null}
     {cancelOpen && (order.status === "PAID" || accepted) ? <div className={styles.cancelPanel}>
       <strong>Отмена заказа №{order.number}</strong>
-      <p>{accepted ? "Заказ уже принят. Укажите причину для покупателя." : "Заказ ещё не принят. Причину можно не указывать."} Возврат оплаты оформляется отдельно и будет отмечен только после подтверждения провайдера.</p>
+      <p>{accepted ? "Заказ уже принят. Укажите причину для покупателя." : "Заказ ещё не принят. Причину можно не указывать."} {demo ? "Деньги не списывались." : "Возврат оплаты оформляется отдельно и будет отмечен только после подтверждения провайдера."}</p>
       <label htmlFor={`cancel-reason-${order.id}`}>Причина отмены {accepted ? "(обязательно, от 10 символов)" : "(необязательно, от 10 символов)"}</label>
       <textarea id={`cancel-reason-${order.id}`} maxLength={500} onChange={(event) => { setCancelReason(event.target.value); setCancelError(""); }} rows={3} value={cancelReason} />
       <button disabled={action.isPending || (cancelReason.trim().length > 0 && cancelReason.trim().length < 10) || (accepted && cancelReason.trim().length < 10)} onClick={() => action.mutate({ path: `/api/admin/orders/${order.id}`, method: "DELETE", body: { reason: cancelReason.trim() || undefined } }, {

@@ -105,10 +105,14 @@ export class StripePaymentProvider implements PaymentProvider {
 }
 
 export function getPaymentProvider(): PaymentProvider | null {
-  if (process.env.PAYMENT_PROVIDER === "local") {
-    if (process.env.NODE_ENV !== "development" || !process.env.PAYMENT_LOCAL_SECRET || !process.env.NEXT_PUBLIC_APP_URL) return null;
+  if (process.env.PAYMENT_PROVIDER === "local" || process.env.PAYMENT_PROVIDER === "demo") {
+    const mode = process.env.PAYMENT_PROVIDER;
+    if ((mode === "local" && process.env.NODE_ENV !== "development") ||
+      !process.env.PAYMENT_LOCAL_SECRET || !process.env.NEXT_PUBLIC_APP_URL) return null;
     try {
-      return new LocalPaymentProvider(process.env.PAYMENT_LOCAL_SECRET, new URL(process.env.NEXT_PUBLIC_APP_URL).origin);
+      const origin = new URL(process.env.NEXT_PUBLIC_APP_URL);
+      if (mode === "demo" && process.env.NODE_ENV === "production" && origin.protocol !== "https:") return null;
+      return new LocalPaymentProvider(process.env.PAYMENT_LOCAL_SECRET, origin.origin, mode);
     } catch {
       return null;
     }
