@@ -23,5 +23,5 @@ async function CheckoutContent() {
     const localPayment = user?.role === UserRole.ADMIN;
     return <CheckoutExperience localPayment={localPayment} paymentUnavailable={!localPayment} />;
   }
-  return <CheckoutExperience paymentUnavailable={!provider} />;
+  return <CheckoutExperience demoPayment={provider?.name === "demo"} paymentUnavailable={!provider} />;
 }

@@ -26,8 +26,10 @@
    | `NEXT_PUBLIC_SUPABASE_URL` | Project URL из Supabase | Публичный адрес |
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key из Supabase | Публичный ключ |
    | `SUPABASE_SERVICE_ROLE_KEY` | Secret key из Supabase | Серверный секрет |
+   | `PAYMENT_PROVIDER` | `demo` для заказов без списания денег | Серверная настройка |
+   | `PAYMENT_LOCAL_SECRET` | Новый случайный секрет длиной не менее 32 символов | Серверный секрет |
 
-   `NODE_VERSION=22.22.0` задаётся Blueprint автоматически. Для первого деплоя **не задавайте** `PAYMENT_PROVIDER=local`: локальный симулятор отключён в production. Пока нет действующего карточного провайдера, покупатель видит каталог и кабинет, но checkout не создаёт реальный платёж.
+   `NODE_VERSION=22.22.0` и `PAYMENT_PROVIDER=demo` задаются Blueprint автоматически. `PAYMENT_LOCAL_SECRET` введите только в Render Environment; не публикуйте значение в чате и Git. `PAYMENT_PROVIDER=local` отключён в production. Демо-режим позволяет покупателям оформлять заказы без карты и списания денег; администратор подтверждает или отклоняет их в панели.
 4. Запустите создание сервиса. Если Render выдаст URL с другим именем, обновите `NEXT_PUBLIC_APP_URL` в **Environment** на фактический HTTPS URL и выполните **Manual Deploy → Deploy latest commit**. Значения `NEXT_PUBLIC_*` включаются в клиентскую сборку, поэтому после их изменения нужен новый deploy.
 
 ## 3. Разрешите авторизацию на новом адресе
@@ -45,14 +47,14 @@ https://<render-host>/auth/callback?next=/account/update-password
 
 1. Дождитесь зелёного GitHub Actions и статуса **Live** в Render. Если CI не обнаружен, режим `checksPass` не запускает автоматический deploy; проверьте разрешение GitHub Actions для репозитория.
 2. Откройте `https://<render-host>/api/health`: ожидается `{"status":"ok"}`. При недоступной настроенной базе endpoint возвращает `503`, без внутренних деталей.
-3. Проверьте главную, каталог, карточку товара, регистрацию/вход, личный кабинет и закрытый доступ гостя к `/aqverine-control`. Сверьте, что картинки из Supabase Storage загружаются.
+3. Проверьте главную, каталог, карточку товара, регистрацию/вход, личный кабинет и закрытый доступ гостя к `/aqverine-control`. Сверьте, что картинки из Supabase Storage загружаются. Для сквозной проверки демо-заказа создайте отдельный тестовый заказ, откройте его в панели администратора и подтвердите либо отклоните; в кабинете покупателя проверьте соответствующий статус и обновление корзины/остатка. Денежных списаний быть не должно.
 4. Проверьте Render **Logs** без публикации ключей. Если каталог пуст, выполните однократный seed против подключённой базы и обновите страницу.
 
 ## Ограничения и дальнейшая настройка
 
 - Бесплатный Render Web Service не поддерживает отдельный pre-deploy command, поэтому версионированные Prisma migrations идут в Build Command. Изменения схемы должны быть совместимы с предыдущей версией приложения; перед миграцией существующей базы сделайте резервную копию.
 - Бесплатный сервис не предоставляет Shell/SSH и засыпает после простоя. Файлы внутри сервиса не сохраняются между перезапусками; фотографии товаров хранятся в Supabase Storage.
-- Реальный приём Visa/Mastercard отсутствует до подключения доступного платёжного провайдера. `PAYMENT_LOCAL_SECRET` и `PAYMENT_PROVIDER=local` на Render не нужны. Для будущих фоновых задач потребуется внешний планировщик и серверный `CRON_SECRET`.
+- Реальный приём Visa/Mastercard отсутствует до подключения доступного платёжного провайдера. На Render `PAYMENT_PROVIDER=demo` и `PAYMENT_LOCAL_SECRET` включают только демо-заказы; `PAYMENT_PROVIDER=local` там не нужен. Для будущих фоновых задач потребуется внешний планировщик и серверный `CRON_SECRET`; без него ожидающие демо-заказы автоматически не закрываются.
 - При смене домена обновите `NEXT_PUBLIC_APP_URL`, Supabase Site URL и Redirect URLs, затем пересоберите сервис.
 
 Справка: [Next.js на Render](https://render.com/docs/deploy-nextjs-app), [Blueprint](https://render.com/docs/blueprint-spec), [бесплатный план](https://render.com/docs/free), [подключение к Supabase Postgres](https://supabase.com/docs/guides/database/connecting-to-postgres).

@@ -116,9 +116,11 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
   });
   const cancelMutation = useMutation({
     mutationFn: cancelAccountOrder,
-    onSuccess: async () => {
+    onSuccess: async (_result, orderId) => {
       setConfirmCancelId(null);
-      setCancelFeedback("Заказ отменён. Возврат оплаты пока не подтверждён; при необходимости свяжитесь с магазином.");
+      const order = currentOrderQuery.data?.items.find((item) => item.id === orderId) ?? ordersQuery.data?.items.find((item) => item.id === orderId);
+      setCancelFeedback(order?.paymentProvider === "demo" ? "Демо-заказ отменён. Деньги не списывались." :
+        "Заказ отменён. Возврат оплаты пока не подтверждён; при необходимости свяжитесь с магазином.");
       await queryClient.invalidateQueries({ queryKey: ["account", "orders"] });
       await queryClient.invalidateQueries({ queryKey: ["account", "order"] });
     },
@@ -208,16 +210,16 @@ function AccountDashboardContent({ initialProfile, initialOrders, isAdmin = fals
                       <div><span className={styles.orderNumber}>Заказ №{order.number}</span><time dateTime={order.createdAt}>{new Date(order.createdAt).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" })}</time></div>
                       <strong>{formatUsdMinor(order.totalMinor)}</strong>
                     </div>
-                    <div className={styles.orderMeta}><span>{orderLabels[order.status]}</span><span>Оплата: {order.paymentStatus ? paymentLabels[order.paymentStatus] : "не создана"}</span><span>{order.items.length} {pluralizeRu(order.items.length, { one: "позиция", few: "позиции", many: "позиций" })}</span></div>
+                    <div className={styles.orderMeta}><span>{order.paymentProvider === "demo" && order.status === "PENDING_PAYMENT" ? "Ждёт подтверждения" : orderLabels[order.status]}</span><span>{order.paymentProvider === "demo" ? `Демо-заказ: ${order.paymentStatus === "PAID" ? "подтверждён" : order.paymentStatus === "PENDING" ? "на проверке" : "отклонён"}` : `Оплата: ${order.paymentStatus ? paymentLabels[order.paymentStatus] : "не создана"}`}</span><span>{order.items.length} {pluralizeRu(order.items.length, { one: "позиция", few: "позиции", many: "позиций" })}</span></div>
                     {featured ? <OrderStatusTracker order={order} /> : null}
-                    {order.status === "PAID" ? <div className={styles.cancelArea}>
+                    {order.status === "PAID" || (order.status === "PENDING_PAYMENT" && order.paymentProvider === "demo") ? <div className={styles.cancelArea}>
                       {confirmCancelId === order.id ? <div className={styles.cancelConfirm}>
-                        <p>Отменить заказ №{order.number}? После отмены деньги не считаются возвращёнными, пока это не подтвердит платёжный провайдер.</p>
+                        <p>{order.paymentProvider === "demo" ? `Отменить демо-заказ №${order.number}? Деньги не списывались.` : `Отменить заказ №${order.number}? После отмены деньги не считаются возвращёнными, пока это не подтвердит платёжный провайдер.`}</p>
                         <div><button disabled={cancelMutation.isPending} onClick={() => cancelMutation.mutate(order.id)} type="button">{cancelMutation.isPending ? "Отменяем…" : "Да, отменить заказ"}</button><button disabled={cancelMutation.isPending} onClick={() => setConfirmCancelId(null)} type="button">Оставить заказ</button></div>
                       </div> : <button className={styles.cancelTrigger} onClick={() => { setCancelFeedback(""); setConfirmCancelId(order.id); }} type="button">Отменить заказ</button>}
                     </div> : null}
                     {order.cancelReason ? <p className={styles.cancelReason}>Причина отмены: {order.cancelReason}</p> : null}
-                    {order.status === "CANCELLED" && (order.paymentStatus === "FAILED" || order.paymentStatus === "CANCELLED")
+                    {order.paymentProvider !== "demo" && order.status === "CANCELLED" && (order.paymentStatus === "FAILED" || order.paymentStatus === "CANCELLED")
                       ? <RetryPaymentButton orderId={order.id} /> : null}
                     <button aria-expanded={selectedOrderId === order.id} aria-label={selectedOrderId === order.id ? "Скрыть детали" : "Посмотреть детали"} className={styles.detailButton} disabled={showingPreviousPage} onClick={() => setSelectedOrderId(selectedOrderId === order.id ? null : order.id)} type="button">
                       {selectedOrderId === order.id ? "Скрыть детали" : "Подробнее"} <span aria-hidden="true">→</span>

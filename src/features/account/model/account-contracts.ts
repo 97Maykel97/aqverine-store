@@ -24,6 +24,7 @@ const orderSummarySchema = z.object({
   status: orderStatusSchema,
   cancelReason: z.string().nullable().optional(),
   paymentStatus: paymentStatusSchema,
+  paymentProvider: z.string().nullable().optional(),
   totalMinor: z.number().int().nonnegative(),
   currency: z.string().length(3),
   createdAt: z.string(),

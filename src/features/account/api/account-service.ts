@@ -35,7 +35,7 @@ const orderSelect = {
   payments: {
     orderBy: { createdAt: "desc" as const },
     take: 1,
-    select: { status: true },
+    select: { status: true, provider: true },
   },
 };
 
@@ -60,6 +60,7 @@ export async function listAccountOrders(userId: string, page: number, limit: num
       status: order.status,
       cancelReason: order.cancelReason,
       paymentStatus: order.payments[0]?.status ?? null,
+      paymentProvider: order.payments[0]?.provider ?? null,
       totalMinor: order.totalMinor,
       currency: order.currency,
       createdAt: order.createdAt.toISOString(),
@@ -92,6 +93,7 @@ export async function getAccountOrder(userId: string, orderId: string) {
     status: order.status,
     cancelReason: order.cancelReason,
     paymentStatus: order.payments[0]?.status ?? null,
+    paymentProvider: order.payments[0]?.provider ?? null,
     subtotalMinor: order.subtotalMinor,
     totalMinor: order.totalMinor,
     currency: order.currency,

@@ -22,3 +22,7 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      - key: PAYMENT_PROVIDER
+        value: demo
+      - key: PAYMENT_LOCAL_SECRET
+        sync: false

@@ -154,8 +154,8 @@ export function CartDrawer() {
             ) : null}
             <div className={styles.summary}>
               <div><span>Итого</span><strong>{formatPrice(total)}</strong></div>
-              <p>{serverCart ? "Корзина синхронизирована. Цены и остатки будут повторно проверены при оформлении." : "Корзина сохранена в этом браузере. Можно посмотреть демо-оформление; заказ и оплата пока недоступны."}</p>
-              <Link className={styles.checkoutLink} href="/checkout" onClick={closeCart}>{serverCart ? "Оформить заказ" : "Посмотреть оформление"} <span aria-hidden="true">↗</span></Link>
+              <p>{serverCart ? "Корзина синхронизирована. Цены и остатки будут повторно проверены при оформлении." : "Корзина сохранена в этом браузере. Войди, чтобы перенести товары в аккаунт и оформить заказ."}</p>
+              <Link className={styles.checkoutLink} href={serverCart ? "/checkout" : "/login?next=/checkout"} onClick={closeCart}>{serverCart ? "Оформить заказ" : "Войти и оформить"} <span aria-hidden="true">↗</span></Link>
               <Link href="/catalog" onClick={closeCart}>Продолжить покупки</Link>
             </div>
           </>

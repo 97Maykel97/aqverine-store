@@ -15,7 +15,9 @@ import { checkoutSchema, type CheckoutFields } from "@/features/checkout/model/d
 
 import styles from "./CheckoutExperience.module.scss";
 
-export function CheckoutExperience({ localPayment = false, paymentUnavailable = false }: { localPayment?: boolean; paymentUnavailable?: boolean }) {
+export function CheckoutExperience({ localPayment = false, demoPayment = false, paymentUnavailable = false }: {
+  localPayment?: boolean; demoPayment?: boolean; paymentUnavailable?: boolean;
+}) {
   const { lines, catalogProducts, serverCart, serverEnabled, serverUnavailable, syncing, hydrated } = useCart();
   const [localDestination, setLocalDestination] = useState("");
   const [validated, setValidated] = useState(false);
@@ -89,7 +91,7 @@ export function CheckoutExperience({ localPayment = false, paymentUnavailable = 
         return;
       }
       const result = z.object({ redirectUrl: z.url(), orderId: z.uuid() }).parse(raw);
-      if (localPayment) {
+      if (localPayment || demoPayment) {
         const destination = new URL(result.redirectUrl);
         if (destination.origin !== window.location.origin) throw new Error("Unexpected payment destination");
         setLocalDestination(`${destination.pathname}${destination.search}`);
@@ -107,7 +109,7 @@ export function CheckoutExperience({ localPayment = false, paymentUnavailable = 
       <div className={styles.topline}><span>CHECKOUT / AQVERINE</span><span>ТВОЙ ГОРОД. ТВОИ ПРАВИЛА.</span></div>
       <div className={styles.intro}>
         <div><span>{serverCart && paymentUnavailable ? "ТВОЯ КОРЗИНА" : "ФИНАЛЬНЫЙ ШТРИХ"}</span><h1 id="checkout-title">ТВОЙ ВЫБОР.<br />ТВОЙ РИТМ.</h1></div>
-        <p>{serverCart && paymentUnavailable ? "Выбранные вещи останутся в корзине, пока мы подключаем оплату картой." : "Проверь вещи и контактные данные. Доставка не требуется — здесь только состав заказа и подготовка к оплате."}</p>
+        <p>{serverCart && paymentUnavailable ? "Выбранные вещи останутся в корзине, пока мы подключаем оплату картой." : demoPayment ? "Оформи заказ без списания денег. Администратор проверит его и обновит статус." : "Проверь вещи и контактные данные. Доставка не требуется — здесь только состав заказа и подготовка к оплате."}</p>
       </div>
 
       {!hydrated || (serverEnabled && syncing) ? <p className={styles.state} role="status">Загружаем твою корзину…</p> : items.length === 0 ? (
@@ -117,15 +119,15 @@ export function CheckoutExperience({ localPayment = false, paymentUnavailable = 
           <Link href="/catalog">Перейти в каталог <span aria-hidden="true">↗</span></Link>
         </div>
       ) : (
-        <div className={styles.columns}>
+        <div className={`${styles.columns} ${demoPayment && !serverCart ? styles.guestColumns : ""}`}>
           <div className={styles.mainColumn}>
             <div className={styles.sectionHeading}><h2>{serverCart && paymentUnavailable ? "Оформление пока закрыто" : "Контактные данные"}</h2></div>
-            <p className={styles.supportText}>{serverCart && paymentUnavailable ? "Платёжный сервис ещё не подключён. Состав корзины показан рядом." : serverCart ? localPayment ? "Проверь контактные данные. После оформления ты перейдёшь к локальной проверке заказа без списания денег." : "Проверь контактные данные. После оформления ты перейдёшь на защищённую страницу Stripe Checkout." : "В реальном заказе сюда придёт информация о платеже. Сейчас это только локальная демонстрация формы."}</p>
+            <p className={styles.supportText}>{serverCart && paymentUnavailable ? "Платёжный сервис ещё не подключён. Состав корзины показан рядом." : serverCart ? demoPayment ? "Проверь контактные данные. Заказ будет ждать подтверждения администратора; деньги не списываются." : localPayment ? "Проверь контактные данные. После оформления ты перейдёшь к локальной проверке заказа без списания денег." : "Проверь контактные данные. После оформления ты перейдёшь на защищённую страницу Stripe Checkout." : demoPayment ? "Товары сохранятся в корзине. После входа сможешь оформить заказ без списания денег." : "В реальном заказе сюда придёт информация о платеже. Сейчас это только локальная демонстрация формы."}</p>
             {serverCart && paymentUnavailable ? (
               <div className={styles.authNotice} role="status"><p>Оплата пока недоступна. Продолжай выбирать вещи — корзина сохранится.</p><Link href="/catalog">Вернуться в каталог <span aria-hidden="true">↗</span></Link></div>
-            ) : serverEnabled && !serverCart ? (
+            ) : (demoPayment || serverEnabled) && !serverCart ? (
               <div className={styles.authNotice}>
-                <p>{serverUnavailable ? "Серверная корзина временно недоступна. Попробуй обновить страницу позже." : "Войди в аккаунт, чтобы перенести корзину и перейти к оплате."}</p>
+                <p>{serverUnavailable ? "Серверная корзина временно недоступна. Попробуй обновить страницу позже." : "Войди в аккаунт, чтобы перенести корзину и оформить заказ."}</p>
                 {!serverUnavailable ? <Link href="/login?next=/checkout">Войти для оформления <span aria-hidden="true">↗</span></Link> : null}
               </div>
             ) : <form className={styles.form} method="post" noValidate onSubmit={handleSubmit(submit)}>
@@ -153,15 +155,15 @@ export function CheckoutExperience({ localPayment = false, paymentUnavailable = 
               </div>
               <div className={styles.paymentBlock}>
                 <div className={styles.sectionHeading}><h2>Оплата</h2></div>
-                <p>{serverCart ? localPayment ? "Локальная проверка оплаты без банковской карты и списания денег. Выбери результат на следующем экране." : "Visa / Mastercard через защищённый Stripe Checkout. Реквизиты карты не проходят через AQVERINE." : "Visa / Mastercard через защищённую страницу платёжного провайдера — после подключения backend. Реквизиты карты здесь не вводятся и не сохраняются."}</p>
-                <span>{serverCart ? "ТЕСТОВЫЙ РЕЖИМ ОПЛАТЫ" : "ОПЛАТА НЕДОСТУПНА В ДЕМО"}</span>
+                <p>{serverCart ? demoPayment ? "Демонстрационное оформление без банковской карты и списания денег. Администратор подтвердит или отклонит заказ." : localPayment ? "Локальная проверка оплаты без банковской карты и списания денег. Выбери результат на следующем экране." : "Visa / Mastercard через защищённый Stripe Checkout. Реквизиты карты не проходят через AQVERINE." : "Visa / Mastercard через защищённую страницу платёжного провайдера — после подключения backend. Реквизиты карты здесь не вводятся и не сохраняются."}</p>
+                <span>{serverCart ? demoPayment ? "ДЕМО-ЗАКАЗ · БЕЗ СПИСАНИЯ ДЕНЕГ" : "ТЕСТОВЫЙ РЕЖИМ ОПЛАТЫ" : "ОПЛАТА НЕДОСТУПНА В ДЕМО"}</span>
               </div>
               <label className={styles.consent}>
                 <input aria-invalid={Boolean(errors.consent)} type="checkbox" {...register("consent")} />
-                <span>{serverCart ? localPayment ? "Я подтверждаю контактные данные и состав заказа. Понимаю, что это локальная проверка без реальной оплаты." : "Я подтверждаю контактные данные и состав заказа. Оплата выполняется в тестовом режиме Stripe." : "Я понимаю, что это демонстрация: заказ не создаётся и оплата не списывается."}</span>
+                <span>{serverCart ? demoPayment ? "Я подтверждаю контактные данные и состав заказа. Понимаю, что деньги не списываются и заказ проверит администратор." : localPayment ? "Я подтверждаю контактные данные и состав заказа. Понимаю, что это локальная проверка без реальной оплаты." : "Я подтверждаю контактные данные и состав заказа. Оплата выполняется в тестовом режиме Stripe." : "Я понимаю, что это демонстрация: заказ не создаётся и оплата не списывается."}</span>
               </label>
               {errors.consent ? <span className={styles.consentError} role="alert">{errors.consent.message}</span> : null}
-              <button className={styles.submit} disabled={isSubmitting} type="submit">{isSubmitting ? "Подготавливаем оплату…" : serverCart ? "Перейти к оплате" : "Продолжить в демо"} <span aria-hidden="true">↗</span></button>
+              <button className={styles.submit} disabled={isSubmitting} type="submit">{isSubmitting ? demoPayment ? "Создаём заказ…" : "Подготавливаем оплату…" : serverCart ? demoPayment ? "Создать заказ" : "Перейти к оплате" : "Продолжить в демо"} <span aria-hidden="true">↗</span></button>
               {submitError ? <p className={styles.formError} role="alert">{submitError}</p> : null}
               {validated ? <p className={styles.validated} role="status">Данные прошли проверку. Заказ не создан, оплата не началась и контактные данные никуда не отправлены.</p> : null}
             </form>}
@@ -179,7 +181,7 @@ export function CheckoutExperience({ localPayment = false, paymentUnavailable = 
               })}
             </div>
             <div className={styles.total}><span>Итого</span><strong>{formatPrice(total)}</strong></div>
-            <p>{serverCart && paymentUnavailable ? "Это состав твоей корзины. Заказ и платёж пока не создаются." : serverCart ? localPayment ? "Цена и наличие будут повторно подтверждены сервером перед локальной проверкой оплаты." : "Цена и наличие будут повторно подтверждены сервером перед переходом к Stripe Checkout." : "Финальная цена и наличие будут подтверждены сервером при настоящем оформлении. В демо списаний нет."}</p>
+            <p>{serverCart && paymentUnavailable ? "Это состав твоей корзины. Заказ и платёж пока не создаются." : serverCart ? demoPayment ? "Цена и наличие будут проверены сервером перед созданием демо-заказа. Деньги не списываются." : localPayment ? "Цена и наличие будут повторно подтверждены сервером перед локальной проверкой оплаты." : "Цена и наличие будут повторно подтверждены сервером перед переходом к Stripe Checkout." : demoPayment ? "После входа цена и наличие будут проверены сервером. Деньги не списываются." : "Финальная цена и наличие будут подтверждены сервером при настоящем оформлении. В демо списаний нет."}</p>
             <Link className={styles.backLink} href="/catalog">← Продолжить покупки</Link>
           </aside>
         </div>
@@ -191,5 +193,5 @@ export function CheckoutExperience({ localPayment = false, paymentUnavailable = 
 function LocalPaymentRedirect({ destination }: { destination: string }) {
   const router = useRouter();
   useEffect(() => { router.push(destination); }, [destination, router]);
-  return <span className={styles.state} role="status">Переходим к проверке оплаты…</span>;
+  return <span className={styles.state} role="status">Открываем статус заказа…</span>;
 }
